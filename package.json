@@ -1,0 +1,12 @@
+{
+    "name": "alpha-cash-unified",
+    "version": "1.0.0",
+    "description": "Unified manager for Alpha Cash 2.0",
+    "scripts": {
+        "dev": "npm run dev --prefix frontend",
+        "install:all": "npm install --prefix frontend && npm install --prefix supafinance"
+    },
+    "devDependencies": {
+        "concurrently": "^8.2.2"
+    }
+}

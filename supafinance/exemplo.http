@@ -1,0 +1,62 @@
+### Health Check
+GET http://localhost:3000/health
+
+### Upload CSV Nubank (Preview)
+POST http://localhost:3000/import
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundary
+
+------WebKitFormBoundary
+Content-Disposition: form-data; name="file"; filename="extrato.csv"
+Content-Type: text/csv
+
+< ./seu_arquivo.csv
+------WebKitFormBoundary--
+
+### Confirmar Transações
+POST http://localhost:3000/transactions/confirm
+Content-Type: application/json
+Authorization: Bearer SEU_TOKEN_AQUI
+
+{
+  "account_name": "Nubank",
+  "transactions": [
+    {
+      "date": "2025-07-01",
+      "description": "Transferência recebida pelo Pix - Hc Servicos",
+      "amount": 100.00,
+      "type": "CREDIT",
+      "counterparty_name": "Hc Servicos Hidraulicos Ltda",
+      "external_id": "6863c4ba-f7ca-4138-80ed-0fccbb832713"
+    }
+  ]
+}
+
+### Análise com IA
+POST http://localhost:3000/analyze
+Content-Type: application/json
+Authorization: Bearer SEU_TOKEN_AQUI
+
+{
+  "start_date": "2025-07-01",
+  "end_date": "2025-07-31"
+}
+
+### Listar Transações
+GET http://localhost:3000/transactions?start_date=2025-07-01&end_date=2025-07-31
+Authorization: Bearer SEU_TOKEN_AQUI
+
+### Como obter o token (use este código JS):
+# 
+# const { createClient } = require('@supabase/supabase-js');
+# 
+# const supabase = createClient(
+#   'https://seu-projeto.supabase.co',
+#   'sua-chave-anon'
+# );
+# 
+# const { data, error } = await supabase.auth.signInWithPassword({
+#   email: 'teste@123.com',
+#   password: 'tete123'
+# });
+# 
+# console.log('Token:', data.session.access_token);
