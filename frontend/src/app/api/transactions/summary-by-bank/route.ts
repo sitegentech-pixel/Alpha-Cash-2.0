@@ -1,0 +1,176 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+
+// Force Node.js runtime if needed
+export const runtime = 'nodejs';
+
+interface BankSummary {
+    transactionCount: number;
+    totalAmount: number; // Accumulated Balance up to end of month
+    credits: number;     // Credits WITHIN the month
+    debits: number;      // Debits WITHIN the month
+    is_internal_transfer?: boolean;
+    monthlyBreakdown: Record<string, number>;
+}
+
+export async function GET(request: NextRequest) {
+    try {
+        const { searchParams } = new URL(request.url);
+        const monthParam = searchParams.get('month'); // YYYY-MM
+        const supabase = await createClient();
+
+        let endOfMonthDate: string | null = null;
+        let startOfMonthDate: string | null = null;
+
+        if (monthParam) {
+            const [year, month] = monthParam.split('-').map(Number);
+            // End of selected month (e.g. 2025-02-28)
+            const lastDay = new Date(year, month, 0);
+            endOfMonthDate = lastDay.toISOString().split('T')[0];
+
+            // Start of selected month (e.g. 2025-02-01)
+            startOfMonthDate = `${year}-${String(month).padStart(2, '0')}-01`;
+        }
+
+        // Fetch all transactions with bank info, ordered by date
+        // Note: For large datasets, this SHOULD be optimized with SQL/RPC like '/api/dashboard'
+        // But for < 10k items, memory aggregation is fine for now
+        const { data: transactions, error } = await supabase
+            .from('transactions')
+            .select('id, amount, type, date, bank, account_id, is_internal_transfer, accounts(name)')
+            .order('date', { ascending: false });
+
+        if (error) {
+            throw error;
+        }
+
+        const summary: Record<string, BankSummary> = {};
+
+        const initBank = (name: string) => {
+            if (!summary[name]) {
+                summary[name] = {
+                    transactionCount: 0,
+                    totalAmount: 0,
+                    credits: 0,
+                    debits: 0,
+                    monthlyBreakdown: {}
+                };
+            }
+        };
+
+        const normalizeBankName = (raw: string) => {
+            const lower = raw.toLowerCase();
+            if (lower.includes('nubank')) return 'nubank';
+            if (lower.includes('picpay')) return 'picpay';
+            return 'other';
+        };
+
+        // --- INTERNAL TRANSFER DETECTION LOGIC ---
+        // We will try to find matching pairs in memory (since dataset is small per month)
+        // A transfer is: OUT from Bank A, IN to Bank B, same amount, adjacent dates/times.
+
+        const potentialTransfers = new Set<string>(); // IDs of detected transfers
+
+        // Group by amount for quick matching
+        const txByAmount: Record<number, any[]> = {};
+
+        transactions?.forEach(tx => {
+            const amt = Math.abs(Number(tx.amount));
+            if (!txByAmount[amt]) txByAmount[amt] = [];
+            txByAmount[amt].push(tx);
+        });
+
+        // Find pairs
+        Object.values(txByAmount).forEach(group => {
+            if (group.length < 2) return;
+
+            // Simple N^2 check within same amount group - ok for small < 50 items per amount
+            for (let i = 0; i < group.length; i++) {
+                for (let j = i + 1; j < group.length; j++) {
+                    const t1 = group[i];
+                    const t2 = group[j];
+
+                    // Must be opposite types (Credit vs Debit) or signs
+                    // And different banks ideally (or same bank transfer out/in)
+                    const b1 = normalizeBankName(t1.bank || (t1.accounts as any)?.name || '');
+                    const b2 = normalizeBankName(t2.bank || (t2.accounts as any)?.name || '');
+
+                    // Check if opposite direction
+                    const t1Val = Number(t1.amount);
+                    const t2Val = Number(t2.amount);
+                    const isOpposite = (t1.type !== t2.type) || (t1Val * t2Val < 0);
+
+                    if (isOpposite && b1 !== b2) {
+                        // Check date proximity (same day or adjacent)
+                        const d1 = new Date(t1.date).getTime();
+                        const d2 = new Date(t2.date).getTime();
+                        const diffHours = Math.abs(d1 - d2) / 36e5;
+
+                        if (diffHours < 24) { // Allow 24h window
+                            potentialTransfers.add(t1.id);
+                            potentialTransfers.add(t2.id);
+                        }
+                    }
+                }
+            }
+        });
+
+        transactions?.forEach(tx => {
+            const bankRaw = tx.bank || (tx.accounts as any)?.name || 'other';
+            const bank = normalizeBankName(bankRaw);
+
+            initBank(bank);
+            const s = summary[bank];
+
+            // Parse amount
+            let val = Number(tx.amount);
+
+            // Normalize sign
+            if (tx.type === 'DEBIT' && val > 0) val = -val;
+            if (tx.type === 'CREDIT' && val < 0) val = -val;
+
+            // Logic for "Balance": Accumulate ALL transactions (transfers affect balance!)
+            let includeInBalance = true;
+            if (endOfMonthDate && tx.date > endOfMonthDate) {
+                includeInBalance = false;
+            }
+
+            if (includeInBalance) {
+                s.totalAmount += val;
+            }
+
+            // Logic for "Credits/Debits" (Cash Flow): EXCLUDE TRANSFERS
+            // Only count if WITHIN the selected month AND NOT A TRANSFER
+            let includeInFlow = true;
+            if (startOfMonthDate && endOfMonthDate) {
+                // Ensure lexical comparison works by using full ISO strings or timestamps if needed, 
+                // but YYYY-MM-DD string comparison is standard in JS for ISO format.
+                // However, let's be safer with the boundary check.
+                if (tx.date < startOfMonthDate || tx.date > endOfMonthDate) {
+                    includeInFlow = false;
+                }
+            }
+
+            // Check db flag or heuristic
+            const isTransfer = tx.is_internal_transfer || tx.type === 'INTERNAL_TRANSFER' || potentialTransfers.has(tx.id);
+
+            if (includeInFlow && !isTransfer) {
+                s.transactionCount++;
+                if (tx.type === 'CREDIT' || val > 0) s.credits += Math.abs(val);
+                if (tx.type === 'DEBIT' || val < 0) s.debits += Math.abs(val);
+            }
+
+            // Monthly breakdown (all txs count for activity volume?) 
+            // Usually valid to count activity, but maybe exclude transfer money flow? 
+            // Let's keep count for now.
+            const txMonth = tx.date.substring(0, 7);
+            s.monthlyBreakdown[txMonth] = (s.monthlyBreakdown[txMonth] || 0) + 1;
+        });
+
+        return NextResponse.json(summary);
+
+    } catch (error: any) {
+        console.error('Error in summary-by-bank:', error);
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+}

@@ -121,6 +121,25 @@ export function parseNubankCSV(fileContent: string): ParsedTransaction[] {
 
             const extracted = extractCounterpartyInfo(record.Descrição);
 
+            // Fallback for external_id if missing in CSV
+            let external_id = record.Identificador;
+            if (!external_id) {
+                // Generate hash from fields
+                const rawString = `${date}-${amount}-${record.Descrição}`;
+                // Simple hash function since crypto might not be available in all envs (common in browser)
+                // But this runs server side (Node), so we can use crypto if needed, 
+                // OR just use a simple string combination if we trust it's unique enough for this user
+                // Let's use the same logic as PicPay for consistency if possible, or a simple string
+                // Since this file is used in API route (Node), we can import crypto?
+                // The file currently only imports csv-parse. 
+                // Let's avoid adding heavy deps if not needed.
+                // A logic like: 'nubank_YYYYMMDD_AMOUNT_DESC_SLUG'
+                external_id = `nubank_${date.replace(/-/g, '')}_${Math.abs(amount)}_${record.Descrição.replace(/[^a-zA-Z0-9]/g, '').substring(0, 20)}`;
+            }
+
+            // Normalizar ID para evitar problemas de case/espaços se vier do CSV
+            external_id = external_id.trim();
+
             transactions.push({
                 date,
                 description: record.Descrição,
@@ -129,7 +148,7 @@ export function parseNubankCSV(fileContent: string): ParsedTransaction[] {
                 counterparty_name: extracted.name,
                 counterparty_document: extracted.document,
                 counterparty_bank: extracted.bank,
-                external_id: record.Identificador,
+                external_id,
             });
         } catch (error) {
             console.error(`❌ Error parsing line:`, record, error);

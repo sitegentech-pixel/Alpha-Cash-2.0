@@ -12,7 +12,13 @@ export const ImportButton = ({ onSuccess }: ImportButtonProps) => {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     const handleSuccess = () => {
-        onSuccess();
+        setIsModalOpen(false);
+        // Delay slight to allow modal close animation
+        setTimeout(() => {
+            onSuccess?.();
+            // Force reload if needed
+            window.location.reload();
+        }, 500);
     };
 
     return (

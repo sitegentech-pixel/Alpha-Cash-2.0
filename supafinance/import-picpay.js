@@ -1,7 +1,7 @@
 // import-picpay.js - Importação completa de PDF do PicPay
 import { readFileSync } from 'fs';
 
-const PDF_PATH = '../PDF/report_96785921_05022026203221.pdf';
+const PDF_PATH = '../PDF/extrato.pdf';
 const SERVER_URL = 'http://localhost:3000';
 
 console.log('🚀 Iniciando importação do PicPay PDF\n');
@@ -14,7 +14,7 @@ console.log('📤 PASSO 1: Uploading PDF e obtendo preview...\n');
 const FormData = (await import('form-data')).default;
 const form = new FormData();
 form.append('file', readFileSync(PDF_PATH), {
-    filename: 'report_96785921_05022026203221.pdf',
+    filename: 'extrato.pdf',
     contentType: 'application/pdf'
 });
 

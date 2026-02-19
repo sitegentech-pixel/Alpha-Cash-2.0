@@ -1,23 +1,46 @@
+'use client';
+
 import React from 'react';
 import { cn, formatCurrency } from '@/lib/utils';
-
-interface Transaction {
-    id: string;
-    date: string;
-    description: string;
-    category?: string;
-    amount: number;
-    type: 'DEBIT' | 'CREDIT';
-    counterparty_name?: string;
-}
+import { Loader2 } from 'lucide-react';
+import { TransactionActionsMenu } from './TransactionActionsMenu';
+import { MarkInternalModal } from './MarkInternalModal';
+import { useTransactionActions, Transaction } from '@/hooks/useTransactionActions';
 
 interface TransactionTableProps {
     transactions: Transaction[];
+    onSuccess?: () => void;
 }
 
-export const TransactionTable = ({ transactions }: TransactionTableProps) => {
+export const TransactionTable = ({ transactions, onSuccess }: TransactionTableProps) => {
+    const {
+        isModalOpen,
+        selectedTransaction,
+        openMarkModal,
+        closeMarkModal,
+        toggleInternalTransfer,
+        isLoading
+    } = useTransactionActions(onSuccess);
+
+    const handleConfirmMark = async () => {
+        if (selectedTransaction) {
+            const success = await toggleInternalTransfer(selectedTransaction.id, true);
+            if (success) closeMarkModal();
+        }
+    };
+
     return (
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden relative">
+            {/* Loading Overlay */}
+            {isLoading && (
+                <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-50 flex items-center justify-center animate-in fade-in duration-200">
+                    <div className="flex flex-col items-center gap-2">
+                        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+                        <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Atualizando...</span>
+                    </div>
+                </div>
+            )}
+
             <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                     <thead>
@@ -26,11 +49,15 @@ export const TransactionTable = ({ transactions }: TransactionTableProps) => {
                             <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">Descrição</th>
                             <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">Categoria</th>
                             <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">Valor</th>
+                            <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-center">Ações</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-50">
                         {transactions.map((t) => (
-                            <tr key={t.id} className="hover:bg-gray-50/50 transition-colors group">
+                            <tr key={t.id} className={cn(
+                                "hover:bg-gray-50/50 transition-colors group",
+                                t.is_internal_transfer && "bg-blue-50/30"
+                            )}>
                                 <td className="px-6 py-4 whitespace-nowrap">
                                     <div className="flex flex-col">
                                         <span className="text-sm font-semibold text-gray-900">
@@ -46,9 +73,18 @@ export const TransactionTable = ({ transactions }: TransactionTableProps) => {
                                         <span className="text-sm font-bold text-gray-800 group-hover:text-indigo-600 transition-colors">
                                             {t.counterparty_name || t.description}
                                         </span>
-                                        <span className="text-xs text-gray-400 truncate max-w-[200px]">
-                                            {t.description}
-                                        </span>
+                                        {t.counterparty_name && (
+                                            <span className="text-[10px] text-gray-400 font-medium truncate max-w-[200px]">
+                                                {t.description}
+                                            </span>
+                                        )}
+                                        {t.is_internal_transfer && (
+                                            <div className="mt-1.5 overflow-hidden">
+                                                <span className="badge-internal-transfer animate-in slide-in-from-left-2 duration-300">
+                                                    🔗 {t.paired_with ? 'Pareada' : 'Transferência Interna'}
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
                                 </td>
                                 <td className="px-6 py-4">
@@ -68,16 +104,33 @@ export const TransactionTable = ({ transactions }: TransactionTableProps) => {
                                         {t.type === 'DEBIT' ? '-' : '+'} {formatCurrency(Math.abs(t.amount))}
                                     </span>
                                 </td>
+                                <td className="px-6 py-4 text-center">
+                                    <TransactionActionsMenu
+                                        transaction={t}
+                                        onMarkInternal={() => openMarkModal(t)}
+                                        onUnmarkInternal={() => toggleInternalTransfer(t.id, false)}
+                                    />
+                                </td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
+
             {transactions.length === 0 && (
-                <div className="p-12 text-center">
-                    <p className="text-gray-400 text-sm">Nenhuma transação encontrada para este período.</p>
+                <div className="p-12 text-center text-gray-400 text-sm">
+                    Nenhuma transação encontrada para este período.
                 </div>
             )}
+
+            {/* Modals */}
+            <MarkInternalModal
+                isOpen={isModalOpen}
+                transaction={selectedTransaction}
+                onClose={closeMarkModal}
+                onConfirm={handleConfirmMark}
+            />
         </div>
     );
 };
+

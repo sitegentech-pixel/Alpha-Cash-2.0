@@ -16,3 +16,52 @@ body {
     @apply bg-white rounded-3xl border border-gray-100 shadow-sm transition-all hover:shadow-md;
   }
 }
+
+/* AI Analysis Button Pulse */
+@keyframes pulse-glow {
+
+  0%,
+  100% {
+    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.35);
+  }
+
+  50% {
+    box-shadow: 0 8px 28px rgba(118, 75, 162, 0.55);
+  }
+}
+
+.btn-ai-analyze {
+  animation: pulse-glow 3s ease-in-out infinite;
+}
+
+.btn-ai-analyze:hover {
+  animation: none;
+  box-shadow: 0 12px 32px rgba(102, 126, 234, 0.6);
+}
+
+/* Hide scrollbar for quick actions */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Chat animation */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-in {
+  animation: fadeInUp 0.2s ease-out;
+}

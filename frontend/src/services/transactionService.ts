@@ -10,6 +10,8 @@ export interface Transaction {
     type: 'CREDIT' | 'DEBIT';
     category?: string;
     counterparty_name?: string;
+    is_internal_transfer?: boolean;
+    paired_with?: string;
     account_name?: string;
 }
 
@@ -49,6 +51,7 @@ export const TransactionService = {
             .from('transactions')
             .select(`
         *,
+        is_internal_transfer,
         accounts (name)
       `)
             .gte('date', start)
@@ -73,7 +76,7 @@ export const TransactionService = {
         // Buscar transações do período atual
         const { data: transactions, error } = await supabase
             .from('transactions')
-            .select('amount, type, account_id, date, accounts(name)')
+            .select('amount, type, account_id, date, is_internal_transfer, paired_with, accounts(name)')
             .gte('date', start)
             .lte('date', end);
 
@@ -90,7 +93,8 @@ export const TransactionService = {
         if (previousTransactions) {
             previousTransactions.forEach((t: any) => {
                 // Excluir transferências internas do cálculo
-                if (t.type === 'INTERNAL_TRANSFER') return;
+                if (t.is_internal_transfer) return;
+                if (t.type === 'INTERNAL_TRANSFER' as any) return;
 
                 const amount = Number(t.amount);
                 if (t.type === 'CREDIT') {
@@ -107,7 +111,8 @@ export const TransactionService = {
 
         transactions.forEach(t => {
             // Excluir transferências internas dos totais
-            if (t.type === 'INTERNAL_TRANSFER') return;
+            if (t.is_internal_transfer) return;
+            if (t.type === 'INTERNAL_TRANSFER' as any) return;
 
             const isCredit = t.type === 'CREDIT';
             const amount = Number(t.amount);
@@ -192,5 +197,69 @@ export const TransactionService = {
         }
 
         return await confirmRes.json();
+    },
+
+    /**
+     * Calcula a evolução do saldo dia a dia
+     */
+    calculateDailyBalanceEvolution(transactions: Transaction[], initialBalance: number, daysInMonth: number, year: number, month: number) {
+        const evolution: any[] = [];
+        let currentBalance = initialBalance;
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+            const dayTransactions = transactions.filter(t => t.date === dateStr && !t.is_internal_transfer);
+
+            const revenue = dayTransactions
+                .filter(t => t.type === 'CREDIT' || t.type === 'ADJUSTMENT' as any)
+                .reduce((sum, t) => sum + Number(t.amount), 0);
+
+            const expenses = dayTransactions
+                .filter(t => t.type === 'DEBIT')
+                .reduce((sum, t) => sum + Math.abs(Number(t.amount)), 0);
+
+            currentBalance += (revenue - expenses);
+
+            evolution.push({
+                date: dateStr,
+                balance: currentBalance,
+                revenue,
+                expenses
+            });
+        }
+
+        return evolution;
+    },
+
+    /**
+     * Agrupa transações por categoria para o gráfico de rosca
+     */
+    calculateCategoryDistribution(transactions: Transaction[], type: 'CREDIT' | 'DEBIT' = 'DEBIT') {
+        const categoryMap: Record<string, { value: number; count: number }> = {};
+
+        transactions.forEach(t => {
+            if (t.is_internal_transfer) return;
+            if (t.type !== type) return;
+
+            const category = t.category || 'Outros';
+            const amount = Math.abs(Number(t.amount));
+
+            if (!categoryMap[category]) {
+                categoryMap[category] = { value: 0, count: 0 };
+            }
+
+            categoryMap[category].value += amount;
+            categoryMap[category].count += 1;
+        });
+
+        return Object.entries(categoryMap)
+            .map(([name, data]) => ({
+                name,
+                value: data.value,
+                transactions: data.count,
+                color: '#6366f1' // Será sobrescrito no componente
+            }))
+            .sort((a, b) => b.value - a.value);
     }
 };

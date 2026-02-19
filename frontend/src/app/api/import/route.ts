@@ -91,18 +91,25 @@ export async function POST(req: NextRequest) {
         }
 
         // Prepare bulk insert with all transactions
-        const transactionsToInsert = transactions.map((t: any) => ({
-            account_id: account!.id,
-            user_id: userId,
-            date: t.date,
-            description: t.description,
-            amount: t.amount,
-            type: t.type,
-            counterparty_name: t.counterparty_name,
-            counterparty_document: t.counterparty_document,
-            counterparty_bank: t.counterparty_bank,
-            external_id: t.external_id,
-        }));
+        const transactionsToInsert = transactions.map((t: any) => {
+            const bank = t.bank || detectedBank.toLowerCase();
+            const month = t.month || t.date.substring(0, 7);
+
+            return {
+                account_id: account!.id,
+                user_id: userId,
+                date: t.date,
+                month,
+                bank,
+                description: t.description,
+                amount: t.amount,
+                type: t.type,
+                counterparty_name: t.counterparty_name,
+                counterparty_document: t.counterparty_document,
+                counterparty_bank: t.counterparty_bank,
+                external_id: t.external_id,
+            };
+        });
 
         // BULK INSERT with duplicate handling
         const { data: inserted, error: insertError } = await userSupabase
@@ -120,6 +127,15 @@ export async function POST(req: NextRequest) {
 
         const insertedCount = inserted?.length || 0;
         const duplicateCount = transactions.length - insertedCount;
+
+        // Invalidate AI cache after import (ensures fresh analysis)
+        if (insertedCount > 0) {
+            try {
+                await userSupabase.from('ai_cache').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+            } catch {
+                // Silent fail — cache will naturally expire in 1 day
+            }
+        }
 
         return NextResponse.json({
             success: true,

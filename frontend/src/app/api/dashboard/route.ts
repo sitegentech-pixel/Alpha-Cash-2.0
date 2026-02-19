@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@/lib/supabase/server';
 
 interface Transaction {
+    id: string;
     amount: number;
-    type: 'CREDIT' | 'DEBIT' | 'ADJUSTMENT';
+    type: 'CREDIT' | 'DEBIT' | 'ADJUSTMENT' | 'INTERNAL_TRANSFER';
     description: string;
     date: string;
     account_id: string;
-    accounts?: { name: string };
+    is_internal_transfer?: boolean;
+    paired_with?: string;
+    accounts?: { name: string }[];
 }
 
 /**
@@ -18,6 +21,7 @@ export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url);
         const month = searchParams.get('month') || new Date().toISOString().slice(0, 7); // Format: YYYY-MM
+        const supabase = await createClient();
 
         // ============================================
         // 1. Calcular datas do mês
@@ -25,6 +29,8 @@ export async function GET(request: NextRequest) {
         const [year, monthNum] = month.split('-').map(Number);
         const startOfMonth = `${year}-${String(monthNum).padStart(2, '0')}-01`;
         const endOfMonth = new Date(year, monthNum, 0).toISOString().split('T')[0];
+
+        console.log(`[Dashboard API] Fetching data for ${month}. Start: ${startOfMonth}, End: ${endOfMonth}`);
 
         // ============================================
         // 2. STEP A: Chamar RPC do Supabase (OTIMIZADO)
@@ -44,7 +50,7 @@ export async function GET(request: NextRequest) {
         // ============================================
         const { data: currentTxs, error: txError } = await supabase
             .from('transactions')
-            .select('amount, type, description, date, account_id, accounts(name)')
+            .select('id, amount, type, description, date, account_id, is_internal_transfer, paired_with, accounts(name)')
             .gte('date', startOfMonth)
             .lte('date', endOfMonth)
             .order('date', { ascending: true });
@@ -57,12 +63,17 @@ export async function GET(request: NextRequest) {
         // ============================================
         // 4. STEP C: Calcular totais (Separados!)
         // ============================================
-        const monthCredits = (currentTxs as Transaction[] || [])
-            .filter((t: Transaction) => t.type === 'CREDIT') // Ignora ADJUSTMENT na soma de receitas
+        const excludedTxs = (currentTxs as any[] || []).filter((t: Transaction) => t.is_internal_transfer);
+        if (excludedTxs.length > 0) {
+            console.log(`[Dashboard API] Excluindo ${excludedTxs.length} transferências internas:`, excludedTxs.map(t => t.id));
+        }
+
+        const monthCredits = (currentTxs as any[] || [])
+            .filter((t: Transaction) => (t.type === 'CREDIT' || t.type === 'ADJUSTMENT') && !t.is_internal_transfer) // Ignora transferências internas
             .reduce((sum: number, t: Transaction) => sum + Number(t.amount), 0);
 
-        const monthDebits = (currentTxs as Transaction[] || [])
-            .filter((t: Transaction) => t.type === 'DEBIT')
+        const monthDebits = (currentTxs as any[] || [])
+            .filter((t: Transaction) => t.type === 'DEBIT' && !t.is_internal_transfer)
             .reduce((sum: number, t: Transaction) => sum + Math.abs(Number(t.amount)), 0);
 
         const totalBalance = (previousBalance || 0) + monthCredits - monthDebits;

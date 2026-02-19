@@ -9,7 +9,7 @@ console.log('🚀 Importação de PDF do PicPay\n');
 // ==================================================
 console.log('📤 PASSO 1: Fazendo upload do PDF...\n');
 
-const uploadCmd = 'curl.exe -s -F "file=@../PDF/report_96785921_05022026203221.pdf" http://localhost:3000/import';
+const uploadCmd = 'curl.exe -s -F "file=@../PDF/extrato.pdf" http://localhost:3000/import';
 const uploadResult = execSync(uploadCmd, { encoding: 'utf8' });
 const preview = JSON.parse(uploadResult);
 
