@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Sparkles, Calendar } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Sparkles, Calendar, Users } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 
 interface DateNavigationProps {
@@ -78,6 +78,13 @@ export const DateNavigation = ({
                 >
                     <Calendar size={18} className="text-gray-400" />
                     Visão Anual
+                </a>
+                <a
+                    href="/beneficiaries"
+                    className="flex items-center gap-2 bg-white hover:bg-gray-50 text-gray-700 px-4 py-2.5 rounded-2xl font-bold shadow-sm border border-gray-100 transition-all hover:scale-[1.03] active:scale-[0.98] text-sm tracking-tight"
+                >
+                    <Users size={18} className="text-gray-400" />
+                    Beneficiários
                 </a>
                 <button
                     onClick={onAnalyze}

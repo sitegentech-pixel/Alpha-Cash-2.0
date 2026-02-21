@@ -1,0 +1,52 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+
+// PATCH /api/transactions/[id] — Edit individual transaction
+export async function PATCH(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    const supabase = await createClient();
+    const { id } = await params;
+    const body = await request.json();
+
+    try {
+        const updates: Record<string, any> = {};
+
+        if (body.description !== undefined) updates.description = body.description;
+        if (body.amount !== undefined) updates.amount = body.amount;
+        if (body.date !== undefined) updates.date = body.date;
+        if (body.beneficiary_id !== undefined) updates.beneficiary_id = body.beneficiary_id;
+
+        // category_override: set to null to revert to beneficiary default
+        if (body.category_override !== undefined) {
+            updates.category_override = body.category_override || null;
+
+            // Also update the main category field for dashboard compatibility
+            if (body.category_override) {
+                updates.category = body.category_override;
+            }
+        }
+
+        if (Object.keys(updates).length === 0) {
+            return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 });
+        }
+
+        const { data, error } = await supabase
+            .from('transactions')
+            .update(updates)
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+
+        return NextResponse.json({ success: true, transaction: data });
+    } catch (error: any) {
+        console.error('Error updating transaction:', error);
+        return NextResponse.json(
+            { error: 'Failed to update transaction', details: error.message },
+            { status: 500 }
+        );
+    }
+}

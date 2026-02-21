@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/api-logic/supabase-admin';
-import { createGoal, getGoalsStatus } from '@/lib/api-logic/goals-service';
+import { getGoals, createGoal } from '@/lib/api-logic/goals-service';
 
 export async function GET(req: NextRequest) {
     try {
+        const searchParams = req.nextUrl.searchParams;
+        const status = searchParams.get('status') || undefined;
+
         const authHeader = req.headers.get('authorization');
         let userId: string;
         let token: string | undefined;
@@ -20,8 +23,8 @@ export async function GET(req: NextRequest) {
             token = '';
         }
 
-        const status = await getGoalsStatus(userId, token || '');
-        return NextResponse.json({ success: true, metas: status });
+        const goals = await getGoals(userId, token || '', status);
+        return NextResponse.json({ success: true, goals });
 
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });
@@ -30,7 +33,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
     try {
-        const { category, target_amount, period } = await req.json();
+        const goalData = await req.json();
         const authHeader = req.headers.get('authorization');
         let userId: string;
         let token: string | undefined;
@@ -47,10 +50,11 @@ export async function POST(req: NextRequest) {
             token = '';
         }
 
-        const goal = await createGoal(userId, category, target_amount, period, token || '');
+        const goal = await createGoal(userId, goalData, token || '');
         return NextResponse.json({ success: true, goal });
 
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
+

@@ -1,87 +1,169 @@
-import { estimateCategory } from './gemini-analyzer';
 import { createAuthClient } from './supabase-admin';
 
 export interface Goal {
     id: string;
     user_id: string;
-    category: string;
+    title: string;
+    description?: string;
+    icon?: string;
+    color?: string;
+    type: 'savings' | 'purchase' | 'investment' | 'debt' | 'emergency' | 'travel' | 'custom';
+    category?: string;
     target_amount: number;
-    period: 'monthly' | 'yearly';
+    current_amount: number;
+    monthly_contribution?: number;
     start_date: string;
-    end_date?: string;
-    is_active: boolean;
-    created_at: string;
-    updated_at: string;
+    target_date?: string;
+    completed_date?: string;
+    status: 'active' | 'completed' | 'paused' | 'cancelled';
+    auto_track: boolean;
+    linked_category?: string;
+    priority: number;
+    progress_percentage: number;
+    remaining_amount: number;
+    days_remaining?: number;
+    months_to_complete?: number;
 }
 
-export interface GoalStatus {
-    goal: {
-        id: string;
-        category: string;
-        target_amount: number;
-        period: string;
-    };
-    spent: number;
-    target: number;
-    percentual: number;
-    status: 'OK' | 'ALERTA' | 'EXCEDIDO';
-    alerta?: string;
+export interface Contribution {
+    id: string;
+    goal_id: string;
+    amount: number;
+    contribution_date: string;
+    description?: string;
+    is_manual: boolean;
+    transaction_id?: string;
 }
 
+/**
+ * List all goals for a user using the progress view
+ */
+export async function getGoals(userId: string, token: string, status?: string): Promise<Goal[]> {
+    const userSupabase = createAuthClient(token);
+    let query = userSupabase
+        .from('v_goal_progress')
+        .select('*')
+        .eq('user_id', userId)
+        .order('priority', { ascending: true })
+        .order('created_at', { ascending: false });
+
+    if (status) {
+        query = query.eq('status', status);
+    }
+
+    const { data, error } = await query;
+    if (error) throw new Error(`Erro ao buscar metas: ${error.message}`);
+    return data || [];
+}
+
+/**
+ * Get a single goal by ID with progress
+ */
+export async function getGoalById(goalId: string, userId: string, token: string): Promise<Goal> {
+    const userSupabase = createAuthClient(token);
+    const { data, error } = await userSupabase
+        .from('v_goal_progress')
+        .select('*')
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .single();
+
+    if (error) throw new Error(`Erro ao buscar meta: ${error.message}`);
+    return data;
+}
+
+/**
+ * Create a new goal
+ */
 export async function createGoal(
     userId: string,
-    category: string,
-    targetAmount: number,
-    period: 'monthly' | 'yearly',
+    goalData: Partial<Goal>,
     token: string
 ): Promise<Goal> {
     const userSupabase = createAuthClient(token);
-    if (targetAmount <= 0) throw new Error('O valor da meta deve ser maior que zero');
+
+    // Sanitizar dados para evitar strings vazias em campos de data ou numéricos
+    const insertData: any = {
+        ...goalData,
+        user_id: userId,
+        status: 'active',
+        current_amount: 0
+    };
+
+    if (insertData.target_date === '') delete insertData.target_date;
+    if (insertData.monthly_contribution === '' || insertData.monthly_contribution === undefined) {
+        delete insertData.monthly_contribution;
+    }
+
     const { data, error } = await userSupabase
         .from('goals')
-        .insert({ user_id: userId, category: category.toLowerCase(), target_amount: targetAmount, period })
-        .select().single();
+        .insert(insertData)
+        .select()
+        .single();
+
     if (error) throw new Error(`Erro ao criar meta: ${error.message}`);
     return data;
 }
 
-export async function getGoalsStatus(userId: string, token: string): Promise<GoalStatus[]> {
+/**
+ * Add a manual contribution to a goal
+ */
+export async function addContribution(
+    goalId: string,
+    amount: number,
+    description: string,
+    token: string
+): Promise<Contribution> {
     const userSupabase = createAuthClient(token);
-    const { data: goals, error: goalsError } = await userSupabase.from('goals').select('*').eq('user_id', userId).eq('is_active', true);
-    if (goalsError) throw new Error(`Erro ao buscar metas: ${goalsError.message}`);
-    if (!goals || goals.length === 0) return [];
+    const { data, error } = await userSupabase
+        .from('goal_contributions')
+        .insert({
+            goal_id: goalId,
+            amount,
+            description,
+            is_manual: true,
+            contribution_date: new Date().toISOString().split('T')[0]
+        })
+        .select()
+        .single();
 
-    const statuses: GoalStatus[] = [];
-    for (const goal of goals) {
-        let startDate: string;
-        let endDate: string;
-        const now = new Date();
-        if (goal.period === 'monthly') {
-            const year = now.getFullYear();
-            const month = now.getMonth() + 1;
-            startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-            endDate = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
-        } else {
-            const year = now.getFullYear();
-            startDate = `${year}-01-01`;
-            endDate = `${year}-12-31`;
-        }
-
-        const { data: transactions } = await userSupabase.from('transactions').select('amount, description, category, type').eq('user_id', userId).eq('type', 'DEBIT').gte('date', startDate).lte('date', endDate);
-        const categoryTransactions = (transactions || []).filter(t => (t.category || estimateCategory(t.description)).toLowerCase() === goal.category.toLowerCase());
-        const spent = categoryTransactions.reduce((sum, t) => sum + parseFloat(t.amount), 0);
-        const target = parseFloat(goal.target_amount);
-        const percentual = target > 0 ? (spent / target) * 100 : 0;
-
-        let status: 'OK' | 'ALERTA' | 'EXCEDIDO' = 'OK';
-        if (percentual >= 100) status = 'EXCEDIDO';
-        else if (percentual >= 80) status = 'ALERTA';
-
-        statuses.push({
-            goal: { id: goal.id, category: goal.category, target_amount: target, period: goal.period },
-            spent, target, percentual: Math.round(percentual * 100) / 100, status,
-            alerta: status === 'EXCEDIDO' ? `Excedeu R$ ${(spent - target).toFixed(2)}` : status === 'ALERTA' ? `Gasto em ${percentual.toFixed(0)}%` : undefined
-        });
-    }
-    return statuses;
+    if (error) throw new Error(`Erro ao adicionar contribuição: ${error.message}`);
+    return data;
 }
+
+/**
+ * Update a goal's information
+ */
+export async function updateGoal(
+    goalId: string,
+    userId: string,
+    goalData: Partial<Goal>,
+    token: string
+): Promise<Goal> {
+    const userSupabase = createAuthClient(token);
+    const { data, error } = await userSupabase
+        .from('goals')
+        .update(goalData)
+        .eq('id', goalId)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+    if (error) throw new Error(`Erro ao atualizar meta: ${error.message}`);
+    return data;
+}
+
+/**
+ * Delete a goal
+ */
+export async function deleteGoal(goalId: string, userId: string, token: string): Promise<void> {
+    const userSupabase = createAuthClient(token);
+    const { error } = await userSupabase
+        .from('goals')
+        .delete()
+        .eq('id', goalId)
+        .eq('user_id', userId);
+
+    if (error) throw new Error(`Erro ao deletar meta: ${error.message}`);
+}
+

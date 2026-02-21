@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         // ============================================
         const { data: currentTxs, error: txError } = await supabase
             .from('transactions')
-            .select('id, amount, type, description, date, account_id, is_internal_transfer, paired_with, accounts(name)')
+            .select('id, amount, type, description, date, account_id, category, category_override, is_internal_transfer, paired_with, accounts(name), beneficiaries(default_category)')
             .gte('date', startOfMonth)
             .lte('date', endOfMonth)
             .order('date', { ascending: true });
@@ -60,21 +60,32 @@ export async function GET(request: NextRequest) {
             throw txError;
         }
 
+        // Map effective categories
+        const mappedTxs = (currentTxs || []).map((t: any) => {
+            const beneficiaryDefault = t.beneficiaries?.default_category;
+            const effectiveCategory = t.category_override || beneficiaryDefault || t.category || 'Outros';
+            return {
+                ...t,
+                account_name: t.accounts?.name,
+                category: effectiveCategory
+            };
+        });
+
         // ============================================
         // 4. STEP C: Calcular totais (Separados!)
         // ============================================
-        const excludedTxs = (currentTxs as any[] || []).filter((t: Transaction) => t.is_internal_transfer);
+        const excludedTxs = mappedTxs.filter((t: any) => t.is_internal_transfer);
         if (excludedTxs.length > 0) {
             console.log(`[Dashboard API] Excluindo ${excludedTxs.length} transferências internas:`, excludedTxs.map(t => t.id));
         }
 
-        const monthCredits = (currentTxs as any[] || [])
-            .filter((t: Transaction) => (t.type === 'CREDIT' || t.type === 'ADJUSTMENT') && !t.is_internal_transfer) // Ignora transferências internas
-            .reduce((sum: number, t: Transaction) => sum + Number(t.amount), 0);
+        const monthCredits = mappedTxs
+            .filter((t: any) => (t.type === 'CREDIT' || t.type === 'ADJUSTMENT') && !t.is_internal_transfer) // Ignora transferências internas
+            .reduce((sum: number, t: any) => sum + Number(t.amount), 0);
 
-        const monthDebits = (currentTxs as any[] || [])
-            .filter((t: Transaction) => t.type === 'DEBIT' && !t.is_internal_transfer)
-            .reduce((sum: number, t: Transaction) => sum + Math.abs(Number(t.amount)), 0);
+        const monthDebits = mappedTxs
+            .filter((t: any) => t.type === 'DEBIT' && !t.is_internal_transfer)
+            .reduce((sum: number, t: any) => sum + Math.abs(Number(t.amount)), 0);
 
         const totalBalance = (previousBalance || 0) + monthCredits - monthDebits;
 
@@ -96,10 +107,10 @@ export async function GET(request: NextRequest) {
             monthCredits,
             monthDebits,
             totalBalance,
-            transactions: currentTxs || [],
+            transactions: mappedTxs,
             _meta: {
                 month,
-                transactionCount: currentTxs?.length || 0,
+                transactionCount: mappedTxs.length,
                 calculatedAt: new Date().toISOString()
             }
         });

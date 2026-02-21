@@ -139,8 +139,8 @@ export async function GET(request: NextRequest) {
                 s.totalAmount += val;
             }
 
-            // Logic for "Credits/Debits" (Cash Flow): EXCLUDE TRANSFERS
-            // Only count if WITHIN the selected month AND NOT A TRANSFER
+            // Logic for "Credits/Debits" (Account Flow): INCLUDE ALL (transfers show up in bank cards)
+            // Count if WITHIN the selected month
             let includeInFlow = true;
             if (startOfMonthDate && endOfMonthDate) {
                 // Ensure lexical comparison works by using full ISO strings or timestamps if needed, 
@@ -154,7 +154,7 @@ export async function GET(request: NextRequest) {
             // Check db flag or heuristic
             const isTransfer = tx.is_internal_transfer || tx.type === 'INTERNAL_TRANSFER' || potentialTransfers.has(tx.id);
 
-            if (includeInFlow && !isTransfer) {
+            if (includeInFlow) {
                 s.transactionCount++;
                 if (tx.type === 'CREDIT' || val > 0) s.credits += Math.abs(val);
                 if (tx.type === 'DEBIT' || val < 0) s.debits += Math.abs(val);

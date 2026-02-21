@@ -18,11 +18,14 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
  * Útil para garantir que o RLS seja aplicado corretamente no backend.
  */
 export function createAuthClient(token: string) {
+    const headers: Record<string, string> = {};
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
     return createClient(supabaseUrl!, supabaseKey!, {
         global: {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
+            headers,
         },
     });
 }

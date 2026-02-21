@@ -13,6 +13,9 @@ export interface Transaction {
     is_internal_transfer?: boolean;
     paired_with?: string;
     account_name?: string;
+    beneficiary_id?: string;
+    beneficiary_default_category?: string;
+    effective_category?: string;
 }
 
 export interface DashboardSummary {
@@ -52,7 +55,8 @@ export const TransactionService = {
             .select(`
         *,
         is_internal_transfer,
-        accounts (name)
+        accounts (name),
+        beneficiaries (default_category)
       `)
             .gte('date', start)
             .lte('date', end)
@@ -60,10 +64,19 @@ export const TransactionService = {
 
         if (error) throw error;
 
-        return data.map(t => ({
-            ...t,
-            account_name: t.accounts?.name
-        }));
+        return data.map(t => {
+            const beneficiaryDefault = (t.beneficiaries as any)?.default_category;
+            const effectiveCategory = t.category_override || beneficiaryDefault || t.category || 'Outros';
+
+            return {
+                ...t,
+                account_name: t.accounts?.name,
+                beneficiary_default_category: beneficiaryDefault,
+                effective_category: effectiveCategory,
+                // Override the displayed category with the effective one
+                category: effectiveCategory
+            };
+        });
     },
 
     /**

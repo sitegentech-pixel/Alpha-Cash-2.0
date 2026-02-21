@@ -29,7 +29,8 @@ export async function GET() {
                 role: 'user' as const,
                 content: conv.user_message,
                 timestamp: conv.created_at,
-                analysisType: conv.scope
+                analysisType: conv.scope,
+                personality: conv.personality
             },
             {
                 id: `${conv.id}-ai`,
@@ -38,13 +39,15 @@ export async function GET() {
                 timestamp: conv.created_at,
                 cached: false,
                 entryId: conv.id,
-                tokensUsed: conv.tokens_used
+                tokensUsed: conv.tokens_used,
+                personality: conv.personality
             }
         ]);
 
         return NextResponse.json({
-            messages,
-            conversationId: latestConversationId
+            messages: messages.filter(m => m.content), // Apenas mensagens com conteúdo
+            conversationId: latestConversationId,
+            personality: threadMessages[0]?.personality || 'professor'
         });
     } catch (error: any) {
         console.error('Error loading conversations:', error);

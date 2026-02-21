@@ -7,7 +7,7 @@ import { ImportButton } from '@/components/ImportButton';
 import { LayoutGrid, Loader2, Sparkles } from 'lucide-react';
 import { TransactionService, Transaction, DashboardSummary } from '@/services/transactionService';
 import AnalysisModal from '@/components/AnalysisModal';
-import { AIChatModal } from '@/components/AIChatModal';
+import { ChatPage } from '@/components/chat/ChatPage';
 import { useTransferAnalysis } from '@/hooks/useTransferAnalysis';
 import { TransferAnalysisModal } from '@/components/TransferAnalysisModal';
 import { Toaster } from 'sonner';
@@ -18,6 +18,8 @@ import { BalanceEvolutionChart } from '@/components/dashboard/charts/BalanceEvol
 import { RevenueExpensesChart } from '@/components/dashboard/charts/RevenueExpensesChart';
 import { CategoryDistributionChart } from '@/components/dashboard/charts/CategoryDistributionChart';
 import { TransactionList } from '@/components/dashboard/TransactionList';
+import { GoalsWidget } from '@/components/goals/GoalsWidget';
+
 
 export default function DashboardPage() {
     const [currentDate, setCurrentDate] = useState(new Date());
@@ -280,14 +282,20 @@ export default function DashboardPage() {
                         />
                     </div>
 
-                    {/* Row 1.2: Category Distribution (4 cols) */}
-                    <div className="lg:col-span-4 h-[400px]">
-                        <CategoryDistributionChart
-                            data={categoryDistributionData}
-                            type={categoryType}
-                            onTypeChange={setCategoryType}
-                        />
+                    {/* Row 1.2: Category Distribution and Goals Widget */}
+                    <div className="lg:col-span-4 flex flex-col gap-6">
+                        <div className="h-[400px]">
+                            <CategoryDistributionChart
+                                data={categoryDistributionData}
+                                type={categoryType}
+                                onTypeChange={setCategoryType}
+                            />
+                        </div>
+                        <div className="flex-1 min-h-[400px]">
+                            <GoalsWidget />
+                        </div>
                     </div>
+
 
                     {/* Row 2: Revenue vs Expenses (Full Width) */}
                     {/* <div className="lg:col-span-12 h-[350px]">
@@ -324,7 +332,7 @@ export default function DashboardPage() {
                     onSelectAll={selectAll}
                     onDeselectAll={deselectAll}
                 />
-                <AIChatModal
+                <ChatPage
                     isOpen={isAIChatOpen}
                     onClose={() => setIsAIChatOpen(false)}
                 />
