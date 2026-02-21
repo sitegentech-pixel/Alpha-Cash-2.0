@@ -1,33 +1,29 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
     try {
         const supabase = await createClient();
+        const { data: { session } } = await supabase.auth.getSession();
 
-        // Buscar usuário autenticado
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
+        if (!session) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { data: conversations, error } = await supabase
-            .from('v_conversation_threads')
-            .select('*')
-            .eq('user_id', user.id)
-            .order('last_message_at', { ascending: false });
+        const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
-        if (error) throw error;
-
-        return NextResponse.json({
-            conversations: conversations || []
+        const response = await fetch(`${BACKEND_URL}/ai/conversations`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.access_token}`
+            }
         });
 
+        const data = await response.json();
+        return NextResponse.json(data, { status: response.status });
     } catch (error: any) {
-        console.error('Error listing conversations:', error);
-        return NextResponse.json(
-            { error: 'Failed to list conversations', details: error.message },
-            { status: 500 }
-        );
+        console.error('API Error in /api/ai/conversations:', error);
+        return NextResponse.json({ error: 'Failed to proxy request', details: error.message }, { status: 500 });
     }
 }

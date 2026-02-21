@@ -1,34 +1,29 @@
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { NextResponse } from 'next/server';
 
-export async function GET() {
-    const supabase = await createClient();
-
+export async function GET(req: NextRequest) {
     try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-            return NextResponse.json({ years: [] });
-        }
+        const supabase = await createClient();
+        const { data: { session } } = await supabase.auth.getSession();
 
-        const { data: transactions } = await supabase
-            .from('transactions')
-            .select('date')
-            .eq('user_id', user.id)
-            .order('date', { ascending: true });
-
-        if (!transactions || transactions.length === 0) {
+        if (!session) {
             return NextResponse.json({ years: [new Date().getFullYear()] });
         }
 
-        // Extrair anos únicos
-        const years = [...new Set(
-            transactions.map(t => parseInt(t.date.substring(0, 4)))
-        )].sort((a, b) => b - a); // Ordem decrescente
+        const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
-        return NextResponse.json({ years });
+        const response = await fetch(`${BACKEND_URL}/transactions/available-years`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.access_token}`
+            }
+        });
 
-    } catch (error) {
-        console.error('Error fetching years:', error);
-        return NextResponse.json({ years: [new Date().getFullYear()] });
+        const data = await response.json();
+        return NextResponse.json(data, { status: response.status });
+    } catch (error: any) {
+        console.error('API Error in /api/transactions/available-years:', error);
+        return NextResponse.json({ years: [new Date().getFullYear()] }, { status: 500 });
     }
 }

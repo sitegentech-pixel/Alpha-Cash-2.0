@@ -7,6 +7,7 @@ import { parsePicPayPDF } from './parse-picpay';
 import { analyzeFinances } from './gemini-advisor';
 import { analyzeMonthly, analyzeYearly, generateAutoInsights } from './gemini-analyzer';
 import { createGoal, getGoalsStatus } from './goals-service';
+import { aiRoutes } from './ai-routes';
 import 'dotenv/config';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3000;
@@ -24,6 +25,9 @@ await app.register(multipart, {
     fileSize: 10 * 1024 * 1024, // 10MB max
   },
 });
+
+// Registrar rotas de IA
+app.register(aiRoutes);
 
 // ==================== ROTAS ====================
 

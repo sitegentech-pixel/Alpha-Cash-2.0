@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { ChevronLeft, Settings, X, Paperclip, Mic, Send, Zap, Loader2 } from 'lucide-react';
+import { ChevronLeft, Settings, X, Send, Zap, Loader2 } from 'lucide-react';
 import { Personality, AI_PERSONALITIES } from '@/lib/ai-personalities';
 import { PeriodSelector } from './PeriodSelector';
 
@@ -200,39 +200,28 @@ export function ChatInterface({
             <div className="p-4 bg-transparent shrink-0">
                 <div className="max-w-4xl mx-auto">
                     <div className="bg-white border border-gray-200 rounded-[28px] p-2 flex items-end shadow-sm focus-within:ring-2 focus-within:ring-[#6B4EFF]/20 focus-within:border-[#6B4EFF]/40 transition-all">
-                        <button className="p-3 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-full transition-colors shrink-0">
-                            <Paperclip size={20} />
-                        </button>
-
-                        <textarea
-                            value={input}
-                            onChange={(e) => onInputChange(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault();
-                                    onSendMessage();
-                                }
-                            }}
-                            placeholder={`Pergunte ao ${personality.name}...`}
-                            className="flex-1 max-h-32 min-h-[44px] bg-transparent border-none outline-none resize-none pt-3 pb-3 px-2 text-[15px] text-gray-800 placeholder-gray-400"
-                            disabled={isAnalyzing}
-                            rows={1}
-                        />
-
-                        <div className="flex items-center gap-1 shrink-0 px-1">
-                            {!input.trim() ? (
-                                <button className="p-3 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-full transition-colors">
-                                    <Mic size={20} />
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={onSendMessage}
-                                    disabled={isAnalyzing}
-                                    className="p-3 bg-[#6B4EFF] text-white rounded-full shadow-md hover:bg-[#5A3EE0] hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:hover:scale-100"
-                                >
-                                    <Send size={18} strokeWidth={2.5} className="mr-0.5 mt-0.5" />
-                                </button>
-                            )}
+                        <div className="flex items-end gap-2 w-full px-2">
+                            <textarea
+                                value={input}
+                                onChange={(e) => onInputChange(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault()
+                                        onSendMessage()
+                                    }
+                                }}
+                                placeholder={`Pergunte ao ${personality.name}...`}
+                                className="flex-1 max-h-32 min-h-[44px] bg-transparent border-none outline-none resize-none pt-3 pb-3 px-2 text-[15px] text-gray-800 placeholder-gray-400"
+                                disabled={isAnalyzing}
+                                rows={1}
+                            />
+                            <button
+                                onClick={onSendMessage}
+                                disabled={!input.trim() || isAnalyzing}
+                                className="p-3 bg-[#6B4EFF] text-white rounded-full shadow-md hover:bg-[#5A3EE0] hover:scale-105 active:scale-95 transition-all disabled:opacity-30 disabled:hover:scale-100 shrink-0"
+                            >
+                                <Send size={18} strokeWidth={2.5} />
+                            </button>
                         </div>
                     </div>
                 </div>

@@ -4,10 +4,11 @@ import { addContribution } from '@/lib/api-logic/goals-service';
 
 export async function POST(
     req: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
     try {
-        const { id } = params;
+        const resolvedParams = await params;
+        const id = resolvedParams.id;
         const { amount, description } = await req.json();
         const authHeader = req.headers.get('authorization');
         let userId: string;

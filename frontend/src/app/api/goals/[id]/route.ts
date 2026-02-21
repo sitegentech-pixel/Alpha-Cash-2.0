@@ -4,10 +4,11 @@ import { getGoalById, updateGoal, deleteGoal } from '@/lib/api-logic/goals-servi
 
 export async function GET(
     req: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
     try {
-        const { id } = params;
+        const resolvedParams = await params;
+        const id = resolvedParams.id;
         const authHeader = req.headers.get('authorization');
         let userId: string;
         let token: string | undefined;
@@ -34,10 +35,11 @@ export async function GET(
 
 export async function PATCH(
     req: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
     try {
-        const { id } = params;
+        const resolvedParams = await params;
+        const id = resolvedParams.id;
         const goalData = await req.json();
         const authHeader = req.headers.get('authorization');
         let userId: string;
@@ -65,10 +67,11 @@ export async function PATCH(
 
 export async function DELETE(
     req: NextRequest,
-    { params }: { params: { id: string } }
+    { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
     try {
-        const { id } = params;
+        const resolvedParams = await params;
+        const id = resolvedParams.id;
         const authHeader = req.headers.get('authorization');
         let userId: string;
         let token: string | undefined;

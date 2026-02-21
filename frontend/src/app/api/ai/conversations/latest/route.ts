@@ -1,56 +1,29 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
     try {
         const supabase = await createClient();
+        const { data: { session } } = await supabase.auth.getSession();
 
-        const { data: conversations, error } = await supabase
-            .from('ai_conversations')
-            .select('*')
-            .order('created_at', { ascending: true })
-            .limit(50);
-
-        if (error) throw error;
-
-        if (!conversations || conversations.length === 0) {
-            return NextResponse.json({ messages: [], conversationId: null });
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        // Get the most recent conversation_id
-        const latestConversationId = conversations[conversations.length - 1].conversation_id;
+        const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
-        // Filter to only the latest conversation thread
-        const threadMessages = conversations.filter(c => c.conversation_id === latestConversationId);
-
-        const messages = threadMessages.flatMap(conv => [
-            {
-                id: `${conv.id}-user`,
-                role: 'user' as const,
-                content: conv.user_message,
-                timestamp: conv.created_at,
-                analysisType: conv.scope,
-                personality: conv.personality
-            },
-            {
-                id: `${conv.id}-ai`,
-                role: 'assistant' as const,
-                content: conv.ai_response,
-                timestamp: conv.created_at,
-                cached: false,
-                entryId: conv.id,
-                tokensUsed: conv.tokens_used,
-                personality: conv.personality
+        const response = await fetch(`${BACKEND_URL}/ai/conversations/latest`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.access_token}`
             }
-        ]);
-
-        return NextResponse.json({
-            messages: messages.filter(m => m.content), // Apenas mensagens com conteúdo
-            conversationId: latestConversationId,
-            personality: threadMessages[0]?.personality || 'professor'
         });
+
+        const data = await response.json();
+        return NextResponse.json(data, { status: response.status });
     } catch (error: any) {
-        console.error('Error loading conversations:', error);
-        return NextResponse.json({ messages: [], conversationId: null });
+        console.error('API Error in /api/ai/conversations/latest:', error);
+        return NextResponse.json({ error: 'Failed to proxy request', details: error.message }, { status: 500 });
     }
 }

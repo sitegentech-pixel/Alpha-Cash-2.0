@@ -1,38 +1,31 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
-export async function POST(
-    request: Request,
-    { params }: { params: { id: string } }
-) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> | { id: string } }) {
     try {
-        const { id } = params;
+        const resolvedParams = await params;
+        const id = resolvedParams.id;
         const supabase = await createClient();
+        const { data: { session } } = await supabase.auth.getSession();
 
-        // Buscar usuário autenticado
-        const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (authError || !user) {
+        if (!session) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { error } = await supabase
-            .from('ai_conversations')
-            .update({
-                is_active: false,
-                ended_at: new Date().toISOString()
-            })
-            .eq('conversation_id', id)
-            .eq('user_id', user.id);
+        const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
-        if (error) throw error;
+        const response = await fetch(`${BACKEND_URL}/ai/conversations/${id}/end`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.access_token}`
+            }
+        });
 
-        return NextResponse.json({ success: true });
-
+        const data = await response.json();
+        return NextResponse.json(data, { status: response.status });
     } catch (error: any) {
-        console.error('Error ending conversation:', error);
-        return NextResponse.json(
-            { error: 'Failed to end conversation', details: error.message },
-            { status: 500 }
-        );
+        console.error('API Error in /api/ai/conversations/[id]/end:', error);
+        return NextResponse.json({ error: 'Failed to proxy request', details: error.message }, { status: 500 });
     }
 }

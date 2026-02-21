@@ -1,0 +1,4 @@
+2026-02-21T19:54:28.758Z - User hit new conversation route: friend
+2026-02-21T19:54:28.759Z - Unauthorized: {"__isAuthError":true,"name":"AuthSessionMissingError","status":400}
+2026-02-21T19:54:56.214Z - CHAT ROUTE - Unauthorized: {"__isAuthError":true,"name":"AuthSessionMissingError","status":400}
+2026-02-21T19:55:03.179Z - CHAT ROUTE - Unauthorized: {"__isAuthError":true,"name":"AuthSessionMissingError","status":400}
