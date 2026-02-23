@@ -50,3 +50,29 @@ export async function PATCH(
         );
     }
 }
+
+// DELETE /api/transactions/[id] — Remove individual transaction
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
+    const supabase = await createClient();
+    const { id } = await params;
+
+    try {
+        const { error } = await supabase
+            .from('transactions')
+            .delete()
+            .eq('id', id);
+
+        if (error) throw error;
+
+        return NextResponse.json({ success: true });
+    } catch (error: any) {
+        console.error('Error deleting transaction:', error);
+        return NextResponse.json(
+            { error: 'Failed to delete transaction', details: error.message },
+            { status: 500 }
+        );
+    }
+}

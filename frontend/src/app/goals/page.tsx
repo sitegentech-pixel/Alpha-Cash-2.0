@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, LayoutGrid, List, Sparkles, TrendingUp, Filter, AlertCircle, Loader2, Target } from 'lucide-react';
+import Link from 'next/link';
+import { Plus, LayoutGrid, List, Sparkles, TrendingUp, Filter, AlertCircle, Loader2, Target, ArrowLeft } from 'lucide-react';
 import { GoalCard } from '@/components/goals/GoalCard';
 import { NewGoalModal } from '@/components/goals/NewGoalModal';
 import { ContributeModal } from '@/components/goals/ContributeModal';
@@ -67,6 +68,21 @@ export default function GoalsPage() {
         setShowContribute(true);
     };
 
+    const handleStatusChange = async (id: string, status: string) => {
+        try {
+            const response = await fetch(`/api/goals/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            if (!response.ok) throw new Error('Erro ao atualizar status');
+            toast.success(`Meta ${status === 'paused' ? 'pausada' : 'retomada'}`);
+            fetchGoals();
+        } catch (error) {
+            toast.error('Erro ao atualizar meta');
+        }
+    };
+
     const totalTarget = goals.reduce((sum, g) => sum + g.target_amount, 0);
     const totalSaved = goals.reduce((sum, g) => sum + g.current_amount, 0);
     const overallProgress = totalTarget > 0 ? (totalSaved / totalTarget) * 100 : 0;
@@ -77,9 +93,18 @@ export default function GoalsPage() {
             <div className="bg-white border-b border-slate-200 sticky top-0 z-30">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div>
-                            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Metas Financeiras</h1>
-                            <p className="text-slate-500 font-medium">Transforme seus sonhos em planos executáveis</p>
+                        <div className="flex items-center gap-4">
+                            <Link
+                                href="/dashboard"
+                                className="p-2 hover:bg-slate-100 rounded-xl transition-colors text-slate-500 hover:text-slate-900"
+                                title="Voltar para Dashboard"
+                            >
+                                <ArrowLeft size={24} />
+                            </Link>
+                            <div>
+                                <h1 className="text-3xl font-black text-slate-900 tracking-tight">Metas Financeiras</h1>
+                                <p className="text-slate-500 font-medium">Transforme seus sonhos em planos executáveis</p>
+                            </div>
                         </div>
 
                         <div className="flex items-center gap-3">
@@ -199,6 +224,7 @@ export default function GoalsPage() {
                                 onUpdate={fetchGoals}
                                 onDelete={handleDeleteGoal}
                                 onContribute={handleContribute}
+                                onStatusChange={handleStatusChange}
                             />
                         ))}
                     </div>

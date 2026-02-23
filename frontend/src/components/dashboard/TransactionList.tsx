@@ -21,6 +21,7 @@ export const TransactionList = ({ transactions, onSuccess }: TransactionListProp
         openMarkModal,
         closeMarkModal,
         toggleInternalTransfer,
+        deleteTransaction,
         isLoading
     } = useTransactionActions(onSuccess);
 
@@ -177,6 +178,7 @@ export const TransactionList = ({ transactions, onSuccess }: TransactionListProp
                                                     transaction={t}
                                                     onMarkInternal={() => openMarkModal(t)}
                                                     onUnmarkInternal={() => toggleInternalTransfer(t.id, false)}
+                                                    onDelete={() => deleteTransaction(t.id)}
                                                 />
                                             </div>
                                         </div>

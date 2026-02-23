@@ -26,9 +26,10 @@ interface GoalCardProps {
     onEdit?: (goal: Goal) => void;
     onDelete?: (id: string) => void;
     onContribute?: (goal: Goal) => void;
+    onStatusChange?: (id: string, newStatus: string) => void;
 }
 
-export function GoalCard({ goal, onUpdate, onEdit, onDelete, onContribute }: GoalCardProps) {
+export function GoalCard({ goal, onUpdate, onEdit, onDelete, onContribute, onStatusChange }: GoalCardProps) {
     const [showMenu, setShowMenu] = useState(false);
 
     const progressColor =
@@ -157,6 +158,7 @@ export function GoalCard({ goal, onUpdate, onEdit, onDelete, onContribute }: Goa
                                     )}
                                     {goal.status === 'active' && (
                                         <button
+                                            onClick={() => { onStatusChange?.(goal.id, 'paused'); setShowMenu(false); }}
                                             className="w-full flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                                         >
                                             <Pause size={16} /> Pausar
@@ -164,6 +166,7 @@ export function GoalCard({ goal, onUpdate, onEdit, onDelete, onContribute }: Goa
                                     )}
                                     {goal.status === 'paused' && (
                                         <button
+                                            onClick={() => { onStatusChange?.(goal.id, 'active'); setShowMenu(false); }}
                                             className="w-full flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                                         >
                                             <Play size={16} /> Retomar
@@ -190,8 +193,8 @@ export function GoalCard({ goal, onUpdate, onEdit, onDelete, onContribute }: Goa
                     <div
                         key={m}
                         className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${goal.progress_percentage >= m
-                                ? progressColor
-                                : 'bg-slate-100'
+                            ? progressColor
+                            : 'bg-slate-100'
                             }`}
                         title={`${m}% reached`}
                     />

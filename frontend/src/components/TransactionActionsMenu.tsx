@@ -13,9 +13,15 @@ interface TransactionActionsMenuProps {
     transaction: Transaction;
     onMarkInternal: () => void;
     onUnmarkInternal: () => void;
+    onDelete?: () => void;
 }
 
-export function TransactionActionsMenu({ transaction, onMarkInternal, onUnmarkInternal }: TransactionActionsMenuProps) {
+export function TransactionActionsMenu({
+    transaction,
+    onMarkInternal,
+    onUnmarkInternal,
+    onDelete
+}: TransactionActionsMenuProps) {
     const [isOpen, setIsOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
     const isInternal = transaction.is_internal_transfer;
@@ -89,7 +95,7 @@ export function TransactionActionsMenu({ transaction, onMarkInternal, onUnmarkIn
                         className="w-full px-4 py-2.5 text-left text-sm font-semibold text-gray-400 hover:bg-red-50 hover:text-red-700 flex items-center gap-3 transition-colors"
                         onClick={() => {
                             setIsOpen(false);
-                            // handleDelete
+                            if (onDelete) onDelete();
                         }}
                     >
                         <Trash2 size={16} />

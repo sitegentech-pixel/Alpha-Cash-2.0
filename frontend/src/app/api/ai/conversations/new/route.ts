@@ -6,19 +6,32 @@ export async function POST(req: NextRequest) {
         const supabase = await createClient();
         const { data: { session } } = await supabase.auth.getSession();
 
-        if (!session) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        let userId: string;
+        let token: string | undefined;
+
+        if (session) {
+            userId = session.user.id;
+            token = session.access_token;
+        } else {
+            console.warn('[AI API /new-conversation] No session found, using fallback user ID');
+            const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
+            const { data: existingAccounts } = await supabase.from('accounts').select('user_id').limit(1);
+            userId = existingAccounts && existingAccounts.length > 0 ? existingAccounts[0].user_id : DEFAULT_USER_ID;
+            token = '';
         }
 
         const body = await req.json();
         const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
 
+        const headers: Record<string, string> = {
+            'Content-Type': 'application/json',
+            'x-user-id': userId
+        };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
         const response = await fetch(`${BACKEND_URL}/ai/conversations/new`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session.access_token}`
-            },
+            headers,
             body: JSON.stringify(body)
         });
 

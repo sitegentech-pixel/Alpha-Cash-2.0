@@ -3,7 +3,7 @@
     "version": "1.0.0",
     "description": "Unified manager for Alpha Cash 2.0",
     "scripts": {
-        "dev": "npm run dev --prefix frontend",
+        "dev": "concurrently \"npm run dev --prefix frontend\" \"npm run dev --prefix supafinance\"",
         "install:all": "npm install --prefix frontend && npm install --prefix supafinance"
     },
     "devDependencies": {

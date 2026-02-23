@@ -86,13 +86,6 @@ export const DateNavigation = ({
                     <Users size={18} className="text-gray-400" />
                     Beneficiários
                 </a>
-                <button
-                    onClick={onAnalyze}
-                    className="flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-6 py-2.5 rounded-2xl font-semibold shadow-lg shadow-indigo-200 transition-all hover:scale-[1.03] active:scale-[0.98]"
-                >
-                    <Sparkles size={18} />
-                    Analisar Mês com IA
-                </button>
             </div>
         </div>
     );

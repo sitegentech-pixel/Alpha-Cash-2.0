@@ -1,44 +1,45 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { createClient } from '@supabase/supabase-js';
 import { geminiClient } from './gemini-client';
 import { AI_PERSONALITIES } from './ai-personalities';
 import { supabase } from './supabase';
 import crypto from 'crypto';
 
-// Helper: Get user from token
-async function getUserFromToken(request: FastifyRequest) {
-    const authHeader = request.headers.authorization;
-    if (!authHeader) throw new Error('Token necessário');
-
-    const token = authHeader.replace('Bearer ', '');
-    const { data: { user }, error } = await supabase.auth.getUser(token);
-
-    if (error || !user) throw new Error('Token inválido');
-    return { user, token };
-}
-
 export async function aiRoutes(app: FastifyInstance) {
+
+    // Middleware de autenticação no Fastify
+    app.addHook('preHandler', async (request, reply) => {
+        // Se a rota é /ai/*, verificar autenticação
+        if (request.url.startsWith('/ai/')) {
+            const userId = request.headers['x-user-id'];
+
+            if (!userId) {
+                console.error('❌ [FASTIFY] X-User-ID header faltando');
+                return reply.code(401).send({ error: 'Unauthorized' });
+            }
+
+            console.log('✅ [FASTIFY] User ID:', userId);
+
+            // Adicionar ao request para usar nas rotas
+            (request as any).userId = userId;
+        }
+    });
 
     // POST /ai/conversations/new
     app.post('/ai/conversations/new', async (request: FastifyRequest, reply: FastifyReply) => {
         try {
-            const { user, token } = await getUserFromToken(request);
+            const userId = (request as any).userId;
             const { personality = 'professor' } = request.body as { personality?: string };
-
-            const userSupabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
-                global: { headers: { Authorization: `Bearer ${token}` } }
-            });
 
             console.log(`[Conversations/New] Criando manualmente nova conversa para persona: ${personality}`);
 
             // Finalizar conversas ativas
-            await userSupabase
+            await supabase
                 .from('ai_conversations')
                 .update({
                     is_active: false,
                     ended_at: new Date().toISOString()
                 })
-                .eq('user_id', user.id)
+                .eq('user_id', userId)
                 .eq('is_active', true);
 
             const newConvId = crypto.randomUUID();
@@ -54,11 +55,11 @@ export async function aiRoutes(app: FastifyInstance) {
             const greeting = greetings[personality] || greetings.professor;
 
             // Criar nova conversa com mensagem de boas-vindas
-            const { error: insertError } = await userSupabase
+            const { error: insertError } = await supabase
                 .from('ai_conversations')
                 .insert({
                     conversation_id: newConvId,
-                    user_id: user.id,
+                    user_id: userId,
                     user_message: '',
                     ai_response: greeting,
                     personality: personality,
@@ -78,7 +79,7 @@ export async function aiRoutes(app: FastifyInstance) {
             };
         } catch (error: any) {
             console.error('Error creating conversation:', error);
-            return reply.code(error.message === 'Token inválido' || error.message === 'Token necessário' ? 401 : 500).send({
+            return reply.code(500).send({
                 error: 'Failed to create conversation',
                 details: error.message
             });
@@ -88,16 +89,12 @@ export async function aiRoutes(app: FastifyInstance) {
     // GET /ai/conversations/latest
     app.get('/ai/conversations/latest', async (request: FastifyRequest, reply: FastifyReply) => {
         try {
-            const { user, token } = await getUserFromToken(request);
+            const userId = (request as any).userId;
 
-            const userSupabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
-                global: { headers: { Authorization: `Bearer ${token}` } }
-            });
-
-            const { data: conversations, error } = await userSupabase
+            const { data: conversations, error } = await supabase
                 .from('ai_conversations')
                 .select('*')
-                .eq('user_id', user.id)
+                .eq('user_id', userId)
                 .order('created_at', { ascending: true })
                 .limit(50);
 
@@ -141,7 +138,7 @@ export async function aiRoutes(app: FastifyInstance) {
             };
         } catch (error: any) {
             console.error('Error loading latest conversation:', error);
-            return reply.code(error.message === 'Token inválido' || error.message === 'Token necessário' ? 401 : 500).send({
+            return reply.code(500).send({
                 error: 'Failed to load conversation',
                 details: error.message
             });
@@ -151,28 +148,24 @@ export async function aiRoutes(app: FastifyInstance) {
     // POST /ai/conversations/:id/end
     app.post<{ Params: { id: string } }>('/ai/conversations/:id/end', async (request, reply) => {
         try {
-            const { user, token } = await getUserFromToken(request);
+            const userId = (request as any).userId;
             const { id } = request.params;
 
-            const userSupabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
-                global: { headers: { Authorization: `Bearer ${token}` } }
-            });
-
-            const { error } = await userSupabase
+            const { error } = await supabase
                 .from('ai_conversations')
                 .update({
                     is_active: false,
                     ended_at: new Date().toISOString()
                 })
                 .eq('conversation_id', id)
-                .eq('user_id', user.id);
+                .eq('user_id', userId);
 
             if (error) throw error;
 
             return { success: true };
         } catch (error: any) {
             console.error('Error ending conversation:', error);
-            return reply.code(error.message === 'Token inválido' || error.message === 'Token necessário' ? 401 : 500).send({
+            return reply.code(500).send({
                 error: 'Failed to end conversation',
                 details: error.message
             });
@@ -182,16 +175,12 @@ export async function aiRoutes(app: FastifyInstance) {
     // GET /ai/conversations
     app.get('/ai/conversations', async (request: FastifyRequest, reply: FastifyReply) => {
         try {
-            const { user, token } = await getUserFromToken(request);
+            const userId = (request as any).userId;
 
-            const userSupabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
-                global: { headers: { Authorization: `Bearer ${token}` } }
-            });
-
-            const { data: conversations, error } = await userSupabase
+            const { data: conversations, error } = await supabase
                 .from('v_conversation_threads')
                 .select('*')
-                .eq('user_id', user.id)
+                .eq('user_id', userId)
                 .order('last_message_at', { ascending: false });
 
             if (error) throw error;
@@ -201,7 +190,7 @@ export async function aiRoutes(app: FastifyInstance) {
             };
         } catch (error: any) {
             console.error('Error listing conversations:', error);
-            return reply.code(error.message === 'Token inválido' || error.message === 'Token necessário' ? 401 : 500).send({
+            return reply.code(500).send({
                 error: 'Failed to list conversations',
                 details: error.message
             });
@@ -211,25 +200,21 @@ export async function aiRoutes(app: FastifyInstance) {
     // POST /ai/chat
     app.post<{ Body: { message: string, conversationId: string, personality: string, scope?: string, month?: number, year?: number } }>('/ai/chat', async (request, reply) => {
         try {
-            const { user, token } = await getUserFromToken(request);
+            const userId = (request as any).userId;
             const { message, conversationId, personality, scope = 'all', month, year } = request.body;
 
             if (!conversationId) {
-                console.warn(`[Chat] Tentativa de chat sem conversationId (User: ${user.id})`);
+                console.warn(`[Chat] Tentativa de chat sem conversationId (User: ${userId})`);
                 return reply.code(400).send({ error: 'Conversation ID missing' });
             }
 
             console.log(`[Chat] Incoming | ID: ${conversationId} | Persona: ${personality} | Scope: ${scope}`);
 
-            const userSupabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
-                global: { headers: { Authorization: `Bearer ${token}` } }
-            });
-
             // 1. Fetch complete financial context with scope filtering
-            const contextData = await fetchScopedContext(userSupabase, user.id, scope, month, year);
+            const contextData = await fetchScopedContext(supabase, userId, scope, month, year);
 
             // 2. Load conversation history
-            const history = await loadConversationHistory(userSupabase, conversationId, user.id);
+            const history = await loadConversationHistory(supabase, conversationId, userId);
 
             // 3. Setup Personality
             const personalityKey = (personality && AI_PERSONALITIES[personality as keyof typeof AI_PERSONALITIES])
@@ -263,11 +248,11 @@ ${message}`;
             });
 
             // 6. Save conversation entry
-            await userSupabase
+            await supabase
                 .from('ai_conversations')
                 .insert({
                     conversation_id: conversationId,
-                    user_id: user.id,
+                    user_id: userId,
                     user_message: message,
                     ai_response: analysis.text,
                     personality: personalityKey,
@@ -284,58 +269,21 @@ ${message}`;
             };
         } catch (error: any) {
             console.error('AI Chat Error:', error);
-            return reply.code(error.message === 'Token inválido' || error.message === 'Token necessário' ? 401 : 500).send({
+            return reply.code(500).send({
                 error: 'Falha na análise',
                 details: error.message
             });
         }
     });
 
-    // GET /transactions/available-years
-    app.get('/transactions/available-years', async (request: FastifyRequest, reply: FastifyReply) => {
-        try {
-            const { user, token } = await getUserFromToken(request);
-
-            const userSupabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
-                global: { headers: { Authorization: `Bearer ${token} ` } }
-            });
-
-            const { data } = await userSupabase
-                .from('transactions')
-                .select('date')
-                .eq('user_id', user.id)
-                .order('date', { ascending: true })
-                .limit(1);
-
-            const currentYear = new Date().getFullYear();
-
-            if (!data || data.length === 0) {
-                return { years: [currentYear] };
-            }
-
-            const startYear = new Date(data[0].date).getFullYear();
-            const years = [];
-            for (let y = startYear; y <= currentYear; y++) {
-                years.push(y);
-            }
-
-            return { years };
-        } catch (error: any) {
-            console.error('Error fetching available years:', error);
-            return reply.code(error.message === 'Token inválido' || error.message === 'Token necessário' ? 401 : 500).send({
-                error: 'Failed to fetch available years',
-                details: error.message
-            });
-        }
-    });
 }
 
 // ==========================================
 // FUNÇÕES AUXILIARES DO CHAT DE IA
 // ==========================================
 
-async function fetchScopedContext(supabase: any, userId: string, scope: string, month?: number, year?: number) {
-    let query = supabase
+async function fetchScopedContext(supabaseClient: any, userId: string, scope: string, month?: number, year?: number) {
+    let query = supabaseClient
         .from('transactions')
         .select('*')
         .eq('user_id', userId)
@@ -351,7 +299,7 @@ async function fetchScopedContext(supabase: any, userId: string, scope: string, 
 
     const { data: transactions } = await query.limit(2000);
 
-    const { data: goals } = await supabase
+    const { data: goals } = await supabaseClient
         .from('v_goal_progress')
         .select('*')
         .eq('user_id', userId)
@@ -461,10 +409,10 @@ ${goalsSummary}
 4. Use Markdown e Emojis para clareza.`;
 }
 
-async function loadConversationHistory(supabase: any, conversationId: string, userId: string) {
+async function loadConversationHistory(supabaseClient: any, conversationId: string, userId: string) {
     if (!conversationId) return [];
 
-    const { data, error } = await supabase
+    const { data, error } = await supabaseClient
         .from('ai_conversations')
         .select('user_message, ai_response')
         .eq('conversation_id', conversationId)

@@ -40,5 +40,5 @@ coverage/
 # Arquivos temporários
 *.tmp
 *.temp
-preview-*.csv
-preview-*.pdf
+*.csv
+*.pdf

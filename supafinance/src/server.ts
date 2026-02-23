@@ -36,6 +36,54 @@ app.get('/health', async () => {
   return { status: 'ok', timestamp: new Date().toISOString() };
 });
 
+// Helper para inserir transações
+async function insertTransactions(transactions: any[], userId: string, accountName: string = 'Importação Manual') {
+  // Criar ou encontrar conta local padrão para importação
+  let { data: account } = await supabase
+    .from('accounts')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('name', accountName)
+    .single();
+
+  if (!account) {
+    const { data: newAccount, error: createError } = await supabase
+      .from('accounts')
+      .insert({ user_id: userId, name: accountName })
+      .select()
+      .single();
+
+    if (createError) throw new Error(`Erro ao criar conta: ${createError.message}`);
+    account = newAccount;
+  }
+
+  // Preparar transações para inserção
+  const transactionsToInsert = transactions.map(t => ({
+    account_id: account!.id,
+    user_id: userId,
+    date: t.date,
+    description: t.description,
+    amount: t.amount,
+    type: t.type,
+    counterparty_name: t.counterparty_name,
+    counterparty_document: t.counterparty_document,
+    counterparty_bank: t.counterparty_bank,
+    external_id: t.external_id || `${t.date}-${t.description}-${t.amount}`, // Fallback if missing external_id
+  }));
+
+  // Upsert avoid duplicates
+  const { data: inserted, error: insertError } = await supabase
+    .from('transactions')
+    .upsert(transactionsToInsert, {
+      onConflict: 'external_id',
+      ignoreDuplicates: true
+    })
+    .select();
+
+  if (insertError) throw insertError;
+  return inserted?.length || 0;
+}
+
 // POST /import - Upload e preview de transações
 app.post('/import', async (request, reply) => {
   try {
@@ -45,32 +93,45 @@ app.post('/import', async (request, reply) => {
       return reply.code(400).send({ error: 'Nenhum arquivo enviado' });
     }
 
+    const userId = (data.fields?.userId as any)?.value as string;
+
+    if (!userId) {
+      return reply.code(401).send({ error: 'Nenhum User ID encontrado no envio do proxy.' });
+    }
+
     const buffer = await data.toBuffer();
     const filename = data.filename.toLowerCase();
+
+    console.log('📥 [FASTIFY] Recebendo arquivo:', filename);
+    console.log('👤 [FASTIFY] User ID:', userId);
 
     let transactions;
 
     // Detectar tipo de arquivo e fazer parse
-    if (filename.endsWith('.csv')) {
+    if (filename.endsWith('.csv') || filename.includes('nubank')) {
       const content = buffer.toString('utf-8');
       transactions = parseNubankCSV(content);
     } else if (filename.endsWith('.pdf')) {
       transactions = await parsePicPayPDF(buffer);
     } else {
       return reply.code(400).send({
-        error: 'Formato não suportado. Use CSV (Nubank) ou PDF (PicPay)'
+        error: 'Banco não suportado. Use Nubank CSV ou PicPay PDF.'
       });
     }
 
-    return {
+    // Inserir transações no Supabase
+    const accountName = filename.includes('nubank') ? 'Nubank' : filename.includes('picpay') ? 'PicPay' : 'Carteira';
+    const inserted = await insertTransactions(transactions, userId, accountName);
+
+    return reply.send({
       success: true,
-      preview: transactions,
-      total: transactions.length,
-      message: `${transactions.length} transações encontradas. Use POST /transactions/confirm para salvar.`,
-    };
+      transactionsInserted: inserted,
+      totalFound: transactions.length,
+      message: `${inserted} transações processadas com sucesso.`,
+    });
 
   } catch (error: any) {
-    console.error('Erro ao processar arquivo:', error);
+    console.error('❌ [FASTIFY] Erro ao processar arquivo:', error);
     return reply.code(500).send({
       error: 'Erro ao processar arquivo',
       details: error.message

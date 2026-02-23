@@ -1,0 +1,10 @@
+*.csv
+*.pdf
+.env
+.env.local
+.env.*
+node_modules/
+.next/
+dist/
+*.log
+.DS_Store

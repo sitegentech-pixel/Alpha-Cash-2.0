@@ -46,6 +46,31 @@ export function useTransactionActions(onSuccess?: () => void) {
         setIsModalOpen(false);
     };
 
+    async function deleteTransaction(transactionId: string) {
+        if (!confirm('Tem certeza que deseja excluir esta transação?')) return false;
+
+        setIsLoading(true);
+        try {
+            const response = await fetch(`/api/transactions/${transactionId}`, {
+                method: 'DELETE'
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'Failed to delete transaction');
+            }
+
+            if (onSuccess) onSuccess();
+            return true;
+        } catch (error) {
+            console.error('Error in deleteTransaction:', error);
+            alert('Erro ao excluir transação: ' + (error instanceof Error ? error.message : String(error)));
+            return false;
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
     return {
         isModalOpen,
         setIsModalOpen,
@@ -54,6 +79,7 @@ export function useTransactionActions(onSuccess?: () => void) {
         openMarkModal,
         closeMarkModal,
         toggleInternalTransfer,
+        deleteTransaction,
         isLoading
     };
 }

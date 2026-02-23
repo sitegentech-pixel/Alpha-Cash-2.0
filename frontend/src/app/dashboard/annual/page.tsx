@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { ArrowLeft, ArrowRight, Calendar, Download, Share2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar, Download, Share2, ChevronLeft } from 'lucide-react';
+import Link from 'next/link';
 import { AnnualKPISection } from '@/components/dashboard/annual/AnnualKPISection';
 import { AnnualOverviewChart } from '@/components/dashboard/annual/AnnualOverviewChart';
 import { AnnualFlowChart } from '@/components/dashboard/annual/AnnualFlowChart';
@@ -104,8 +105,8 @@ export default function AnnualDashboardPage() {
                 cumulativeRevenue: cumRevenue,
                 cumulativeExpenses: cumExpenses,
                 cumulativeBalance: cumBalance,
-                // Moving average placeholder logic
-                movingAverage: 0 // To be implemented accurately
+                movingAverage: 0,
+                trend: 0
             };
         });
 
@@ -117,11 +118,31 @@ export default function AnnualDashboardPage() {
 
         // Add MA calculation loop
         chartData.forEach((d, i) => {
-            if (i < 2) return; // Need at least 3 points
+            if (i < 2) {
+                d.movingAverage = d.balance; // Fallback for early months
+                return;
+            }
             const slice = chartData.slice(i - 2, i + 1);
             const sum = slice.reduce((acc, curr) => acc + curr.balance, 0);
             d.movingAverage = sum / 3;
         });
+
+        // Linear Trend Calculation (y = mx + b) for Balance
+        const n = chartData.length;
+        if (n > 1) {
+            let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+            chartData.forEach((d, i) => {
+                sumX += i;
+                sumY += d.balance;
+                sumXY += i * d.balance;
+                sumX2 += i * i;
+            });
+            const m = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+            const b = (sumY - m * sumX) / n;
+            chartData.forEach((d, i) => {
+                d.trend = m * i + b;
+            });
+        }
 
         return {
             totalRevenue,
@@ -138,8 +159,32 @@ export default function AnnualDashboardPage() {
 
     }, [data, year]);
 
-    const formatMonthName = (m: number) => {
-        return new Date(year, m - 1, 1).toLocaleString('pt-BR', { month: 'long' });
+    const handleExport = () => {
+        if (!processedData) return;
+
+        const headers = ['Mês', 'Receitas', 'Despesas', 'Saldo', 'Saldo Acumulado'];
+        const csvRows = processedData.chartData.map(d => [
+            d.month,
+            d.revenue.toFixed(2),
+            d.expenses.toFixed(2),
+            d.balance.toFixed(2),
+            d.cumulativeBalance.toFixed(2)
+        ]);
+
+        const csvContent = [
+            headers.join(','),
+            ...csvRows.map(row => row.join(','))
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url);
+        link.setAttribute('download', `AlphaCash_Anual_${year}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
     };
 
     return (
@@ -147,13 +192,22 @@ export default function AnnualDashboardPage() {
             <div className="max-w-7xl mx-auto">
                 {/* Header & Navigation */}
                 <div className="flex flex-col md:flex-row justify-between items-end md:items-center gap-4 mb-8">
-                    <div>
-                        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-gray-900">
-                            Visão Anual
-                        </h1>
-                        <p className="text-gray-500 mt-1 text-sm uppercase tracking-widest font-medium">
-                            Fluxo de Caixa Consolidado
-                        </p>
+                    <div className="flex items-center gap-4">
+                        <Link
+                            href="/dashboard"
+                            className="p-2 hover:bg-white rounded-xl transition-all text-gray-400 hover:text-indigo-600 border border-transparent hover:border-gray-100 hover:shadow-sm"
+                            title="Voltar ao Dashboard"
+                        >
+                            <ChevronLeft size={24} />
+                        </Link>
+                        <div>
+                            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-gray-900">
+                                Visão Anual
+                            </h1>
+                            <p className="text-gray-500 mt-1 text-sm uppercase tracking-widest font-medium">
+                                Fluxo de Caixa Consolidado
+                            </p>
+                        </div>
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -176,7 +230,10 @@ export default function AnnualDashboardPage() {
                             </button>
                         </div>
 
-                        <button className="hidden sm:flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:text-indigo-600 transition-all shadow-sm">
+                        <button
+                            onClick={handleExport}
+                            className="hidden sm:flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:text-indigo-600 transition-all shadow-sm active:scale-95"
+                        >
                             <Download size={16} />
                             Exportar
                         </button>
