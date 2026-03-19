@@ -33,7 +33,7 @@ export const ImportButton = ({ onSuccess }: ImportButtonProps) => {
                 <span className="text-sm font-semibold">
                     Importar Extrato
                 </span>
-                <span className="text-[10px] mt-1 opacity-60">CSV (Nubank) ou PDF (PicPay)</span>
+                <span className="text-[10px] mt-1 opacity-60">Nubank, Inter (CSV) · PicPay, Pluxee, BB, Caixa (PDF)</span>
             </button>
 
             <MassUploadModal

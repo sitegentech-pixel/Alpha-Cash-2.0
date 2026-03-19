@@ -154,8 +154,8 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
                         className={`m-6 border-2 border-dashed rounded-2xl p-12 flex flex-col items-center justify-center transition-all cursor-pointer ${isDragging
-                                ? 'border-indigo-500 bg-indigo-50'
-                                : 'border-gray-200 hover:border-indigo-300 hover:bg-gray-50'
+                            ? 'border-indigo-500 bg-indigo-50'
+                            : 'border-gray-200 hover:border-indigo-300 hover:bg-gray-50'
                             }`}
                         onClick={() => fileInputRef.current?.click()}
                     >
@@ -166,7 +166,7 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                             Arraste arquivos aqui ou clique para selecionar
                         </p>
                         <p className="text-sm text-gray-500">
-                            Aceita múltiplos CSV (Nubank) e PDF (PicPay)
+                            Nubank, Inter (CSV) · PicPay, Pluxee, BB, Caixa (PDF)
                         </p>
                     </div>
                 )}

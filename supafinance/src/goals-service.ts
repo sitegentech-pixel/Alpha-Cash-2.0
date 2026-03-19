@@ -1,6 +1,9 @@
-import { createClient } from '@supabase/supabase-js';
+import { supabaseAdmin } from './supabase';
 import { estimateCategory } from './gemini-analyzer';
 import 'dotenv/config';
+
+// Always use supabaseAdmin (service_role) for server-side DB operations.
+const db = supabaseAdmin;
 
 // ============================================
 // INTERFACES
@@ -33,22 +36,6 @@ export interface GoalStatus {
     alerta?: string;
 }
 
-/**
- * Create authenticated Supabase client
- */
-function createAuthClient(token: string) {
-    return createClient(
-        process.env.SUPABASE_URL!,
-        process.env.SUPABASE_ANON_KEY!,
-        {
-            global: {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            }
-        }
-    );
-}
 
 // ============================================
 // CREATE GOAL
@@ -59,15 +46,13 @@ export async function createGoal(
     category: string,
     targetAmount: number,
     period: 'monthly' | 'yearly',
-    token: string
+    _token?: string
 ): Promise<Goal> {
-    const userSupabase = createAuthClient(token);
-
     if (targetAmount <= 0) {
         throw new Error('O valor da meta deve ser maior que zero');
     }
 
-    const { data, error } = await userSupabase
+    const { data, error } = await db
         .from('goals')
         .insert({
             user_id: userId,
@@ -91,12 +76,10 @@ export async function createGoal(
 
 export async function getGoalsStatus(
     userId: string,
-    token: string
+    _token?: string
 ): Promise<GoalStatus[]> {
-    const userSupabase = createAuthClient(token);
-
     // Fetch active goals
-    const { data: goals, error: goalsError } = await userSupabase
+    const { data: goals, error: goalsError } = await db
         .from('goals')
         .select('*')
         .eq('user_id', userId)
@@ -135,7 +118,7 @@ export async function getGoalsStatus(
         }
 
         // Fetch transactions in category
-        const { data: transactions, error: txError } = await userSupabase
+        const { data: transactions, error: txError } = await db
             .from('transactions')
             .select('amount, description, category, type')
             .eq('user_id', userId)
@@ -193,11 +176,9 @@ export async function getGoalsStatus(
 
 export async function getUserGoals(
     userId: string,
-    token: string
+    _token?: string
 ): Promise<Goal[]> {
-    const userSupabase = createAuthClient(token);
-
-    const { data, error } = await userSupabase
+    const { data, error } = await db
         .from('goals')
         .select('*')
         .eq('user_id', userId)
@@ -218,11 +199,9 @@ export async function getUserGoals(
 export async function updateGoal(
     goalId: string,
     updates: Partial<Pick<Goal, 'target_amount' | 'is_active'>>,
-    token: string
+    _token?: string
 ): Promise<Goal> {
-    const userSupabase = createAuthClient(token);
-
-    const { data, error } = await userSupabase
+    const { data, error } = await db
         .from('goals')
         .update({
             ...updates,
@@ -245,11 +224,9 @@ export async function updateGoal(
 
 export async function deleteGoal(
     goalId: string,
-    token: string
+    _token?: string
 ): Promise<void> {
-    const userSupabase = createAuthClient(token);
-
-    const { error } = await userSupabase
+    const { error } = await db
         .from('goals')
         .update({ is_active: false })
         .eq('id', goalId);

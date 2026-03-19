@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AreaChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend } from 'recharts';
-import { formatCurrency } from '@/lib/utils';
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Legend } from 'recharts';
+import { formatCurrency, cn } from '@/lib/utils';
 
 interface YearData {
     month: string;
@@ -22,244 +22,131 @@ interface AnnualFlowChartProps {
 }
 
 export function AnnualFlowChart({ data, year }: AnnualFlowChartProps) {
-    const [viewMode, setViewMode] = useState<'cumulative' | 'monthly'>('cumulative');
-    const [showMA, setShowMA] = useState(true);
-    const [showTrend, setShowTrend] = useState(false); // Default off to clean up UI
+    const [viewMode, setViewMode] = useState<'cumulative' | 'monthly'>('monthly');
 
     return (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="bg-white rounded-3xl p-6 md:p-8 shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100/80">
             {/* Header com controles */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-6">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-900 mb-1">Evolução Anual {year}</h2>
-                    <p className="text-sm text-gray-500">Fluxo de Caixa Consolidado</p>
+                    <h2 className="text-xl font-bold text-[#1A1A2E] mb-1">Evolução Anual {year}</h2>
+                    <p className="text-sm font-medium text-gray-400">Fluxo de Caixa Consolidado Mês a Mês</p>
                 </div>
 
-                <div className="flex flex-wrap gap-3 items-center">
-                    {/* Toggle Acumulado/Mensal */}
-                    <div className="flex bg-gray-100 rounded-lg p-1">
-                        <button
-                            onClick={() => setViewMode('cumulative')}
-                            className={`px-3 py-1.5 text-sm rounded-md transition-all ${viewMode === 'cumulative'
-                                    ? 'bg-white shadow-sm font-semibold text-indigo-600'
-                                    : 'text-gray-500 hover:text-gray-700'
-                                }`}
-                        >
-                            Acumulado
-                        </button>
-                        <button
-                            onClick={() => setViewMode('monthly')}
-                            className={`px-3 py-1.5 text-sm rounded-md transition-all ${viewMode === 'monthly'
-                                    ? 'bg-white shadow-sm font-semibold text-indigo-600'
-                                    : 'text-gray-500 hover:text-gray-700'
-                                }`}
-                        >
-                            Mensal
-                        </button>
-                    </div>
-
-                    {/* Checkboxes */}
-                    <div className="flex gap-3 px-3 py-1.5 bg-gray-50 rounded-lg border border-gray-100">
-                        <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={showMA}
-                                onChange={(e) => setShowMA(e.target.checked)}
-                                className="rounded text-amber-500 focus:ring-amber-500 border-gray-300"
-                            />
-                            Média Móvel
-                        </label>
-
-                        <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={showTrend}
-                                onChange={(e) => setShowTrend(e.target.checked)}
-                                className="rounded text-purple-500 focus:ring-purple-500 border-gray-300"
-                            />
-                            Tendência
-                        </label>
-                    </div>
+                <div className="flex items-center bg-gray-50 p-1 rounded-xl border border-gray-200/50">
+                    <button
+                        onClick={() => setViewMode('monthly')}
+                        className={cn(
+                            "px-4 py-2 text-sm font-bold rounded-lg transition-all duration-300",
+                            viewMode === 'monthly' ? "bg-white text-[#8B5CF6] shadow-sm ring-1 ring-gray-900/5" : "text-gray-500 hover:text-gray-700"
+                        )}
+                    >
+                        Visão Mensal
+                    </button>
+                    <button
+                        onClick={() => setViewMode('cumulative')}
+                        className={cn(
+                            "px-4 py-2 text-sm font-bold rounded-lg transition-all duration-300",
+                            viewMode === 'cumulative' ? "bg-white text-[#8B5CF6] shadow-sm ring-1 ring-gray-900/5" : "text-gray-500 hover:text-gray-700"
+                        )}
+                    >
+                        Acumulado
+                    </button>
                 </div>
             </div>
 
             {/* Gráfico */}
             <div className="h-[400px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                        <defs>
-                            <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
-                                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                            </linearGradient>
-                            <linearGradient id="colorExpenses" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.2} />
-                                <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                            </linearGradient>
-                        </defs>
-
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
+                    <ComposedChart data={data} margin={{ top: 20, right: 10, left: -20, bottom: 0 }} barGap={2} barSize={20}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
 
                         <XAxis
                             dataKey="month"
-                            tick={{ fontSize: 12, fill: '#9ca3af' }}
+                            tick={{ fontSize: 12, fill: '#94a3b8', fontWeight: 600 }}
                             tickLine={false}
                             axisLine={false}
                             dy={10}
                         />
 
                         <YAxis
-                            tick={{ fontSize: 11, fill: '#9ca3af' }}
+                            tick={{ fontSize: 12, fill: '#94a3b8', fontWeight: 600 }}
                             tickLine={false}
                             axisLine={false}
                             tickFormatter={(value) => `R$${(value / 1000).toFixed(0)}k`}
                         />
 
-                        <Tooltip content={<CustomAnnualTooltip mode={viewMode} />} />
+                        <Tooltip content={<CustomAnnualTooltip mode={viewMode} />} cursor={{ fill: '#f8fafc' }} />
 
                         <Legend
                             verticalAlign="top"
                             height={36}
                             iconType="circle"
-                            wrapperStyle={{ fontSize: '12px', color: '#6b7280' }}
+                            wrapperStyle={{ fontSize: '12px', fontWeight: 600, color: '#64748b', paddingBottom: '20px' }}
                         />
 
-                        {/* Áreas Acumuladas */}
+                        <ReferenceLine y={0} stroke="#e2e8f0" strokeWidth={2} />
+
                         {viewMode === 'cumulative' ? (
                             <>
-                                <Area
-                                    type="monotone"
+                                <Bar
                                     dataKey="cumulativeRevenue"
                                     name="Receitas Acumuladas"
-                                    stroke="#10b981"
-                                    strokeWidth={2}
-                                    fill="url(#colorRevenue)"
+                                    fill="#10B981"
+                                    radius={[4, 4, 0, 0]}
                                     animationDuration={1500}
                                 />
-                                <Area
-                                    type="monotone"
+                                <Bar
                                     dataKey="cumulativeExpenses"
                                     name="Despesas Acumuladas"
-                                    stroke="#ef4444"
-                                    strokeWidth={2}
-                                    fill="url(#colorExpenses)"
+                                    fill="#EF4444"
+                                    radius={[4, 4, 0, 0]}
                                     animationDuration={1500}
+                                />
+                                <Line
+                                    type="monotone"
+                                    dataKey="cumulativeBalance"
+                                    name="Saldo Acumulado"
+                                    stroke="#8B5CF6"
+                                    strokeWidth={3}
+                                    dot={{ fill: '#8B5CF6', r: 4, strokeWidth: 2, stroke: '#fff' }}
+                                    activeDot={{ r: 6, strokeWidth: 0, fill: '#8B5CF6' }}
+                                    animationDuration={2000}
                                 />
                             </>
                         ) : (
                             <>
-                                <Area
-                                    type="monotone"
+                                <Bar
                                     dataKey="revenue"
                                     name="Receitas"
-                                    stroke="#10b981"
-                                    strokeWidth={2}
-                                    fill="url(#colorRevenue)"
+                                    fill="#10B981"
+                                    radius={[4, 4, 0, 0]}
                                     animationDuration={1000}
                                 />
-                                <Area
-                                    type="monotone"
+                                <Bar
                                     dataKey="expenses"
                                     name="Despesas"
-                                    stroke="#ef4444"
-                                    strokeWidth={2}
-                                    fill="url(#colorExpenses)"
+                                    fill="#EF4444"
+                                    radius={[4, 4, 0, 0]}
                                     animationDuration={1000}
+                                />
+                                <Line
+                                    type="monotone"
+                                    dataKey="balance"
+                                    name="Saldo Mensal"
+                                    stroke="#8B5CF6"
+                                    strokeWidth={3}
+                                    dot={{ fill: '#8B5CF6', r: 4, strokeWidth: 2, stroke: '#fff' }}
+                                    activeDot={{ r: 6, strokeWidth: 0, fill: '#8B5CF6' }}
+                                    animationDuration={2000}
                                 />
                             </>
                         )}
-
-                        {/* Linha de Saldo */}
-                        <Line
-                            type="monotone"
-                            dataKey={viewMode === 'cumulative' ? 'cumulativeBalance' : 'balance'}
-                            name="Saldo Líquido"
-                            stroke="#6366f1"
-                            strokeWidth={3}
-                            dot={{ fill: '#6366f1', r: 4, strokeWidth: 0 }}
-                            activeDot={{ r: 6, strokeWidth: 0 }}
-                            animationDuration={2000}
-                        />
-
-                        {/* Média Móvel */}
-                        {showMA && (
-                            <Line
-                                type="monotone"
-                                dataKey="movingAverage"
-                                name="Média Móvel (3m)"
-                                stroke="#f59e0b"
-                                strokeWidth={2}
-                                strokeDasharray="5 5"
-                                dot={false}
-                                animationDuration={1000}
-                            />
-                        )}
-
-                        {/* Linha de Tendência */}
-                        {showTrend && (
-                            <Line
-                                type="monotone"
-                                dataKey="trend"
-                                name="Tendência"
-                                stroke="#8b5cf6"
-                                strokeWidth={2}
-                                strokeDasharray="10 5"
-                                dot={false}
-                                animationDuration={1000}
-                            />
-                        )}
-
-                        {/* Linha de Zero */}
-                        <ReferenceLine
-                            y={0}
-                            stroke="#e5e7eb"
-                            strokeWidth={1}
-                        />
-                    </AreaChart>
+                    </ComposedChart>
                 </ResponsiveContainer>
-            </div>
-
-            {/* Resumo Estatístico */}
-            <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-gray-50">
-                <StatCard
-                    label="Maior Receita"
-                    value={Math.max(...data.map(d => d.revenue))}
-                    month={data.find(d => d.revenue === Math.max(...data.map(d => d.revenue)))?.month}
-                    color="text-green-600"
-                />
-                <StatCard
-                    label="Maior Despesa"
-                    value={Math.max(...data.map(d => d.expenses))}
-                    month={data.find(d => d.expenses === Math.max(...data.map(d => d.expenses)))?.month}
-                    color="text-red-600"
-                />
-                <StatCard
-                    label="Melhor Saldo"
-                    value={Math.max(...data.map(d => d.balance))}
-                    month={data.find(d => d.balance === Math.max(...data.map(d => d.balance)))?.month}
-                    color="text-indigo-600"
-                />
-                <StatCard
-                    label="Pior Saldo"
-                    value={Math.min(...data.map(d => d.balance))}
-                    month={data.find(d => d.balance === Math.min(...data.map(d => d.balance)))?.month}
-                    color="text-orange-600"
-                />
             </div>
         </div>
     );
-}
-
-function StatCard({ label, value, month, color }: { label: string; value: number; month?: string; color: string }) {
-    return (
-        <div className="flex flex-col">
-            <span className="text-xs text-gray-500 uppercase font-medium">{label}</span>
-            <div className="flex items-baseline gap-2 mt-1">
-                <span className={`text-sm font-bold ${color}`}>{formatCurrency(value)}</span>
-                <span className="text-xs text-gray-400">em {month}</span>
-            </div>
-        </div>
-    )
 }
 
 function CustomAnnualTooltip({ active, payload, mode }: any) {
@@ -273,45 +160,38 @@ function CustomAnnualTooltip({ active, payload, mode }: any) {
     const balance = isCumulative ? data.cumulativeBalance : data.balance;
 
     return (
-        <div className="bg-white/95 backdrop-blur border border-gray-100 rounded-xl shadow-xl p-4 min-w-[200px]">
-            <div className="flex justify-between items-baseline mb-3 pb-2 border-b border-gray-50">
-                <p className="font-bold text-gray-900">{data.month}</p>
-                <span className="text-[10px] uppercase font-bold text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full">
+        <div className="bg-white/95 backdrop-blur-md border border-gray-100 rounded-2xl shadow-[0_10px_40px_rgb(0,0,0,0.08)] p-5 min-w-[220px]">
+            <div className="flex justify-between items-center mb-4 pb-3 border-b border-gray-100/80">
+                <p className="font-extrabold text-[#1A1A2E]">{data.month}</p>
+                <span className="text-[10px] uppercase font-bold text-gray-500 bg-gray-100 px-2 py-1 rounded-md">
                     {isCumulative ? 'Acumulado' : 'Mensal'}
                 </span>
             </div>
 
-            <div className="space-y-2">
-                <div className="flex justify-between gap-6">
-                    <span className="text-xs font-medium text-gray-500">Receitas</span>
-                    <span className="text-sm font-bold text-emerald-600 font-mono">
+            <div className="space-y-3 pb-3 border-b border-gray-100/80">
+                <div className="flex justify-between items-center gap-6">
+                    <span className="text-xs font-bold tracking-wide text-gray-400 uppercase">Receitas</span>
+                    <span className="text-sm font-bold text-emerald-600 tabular-nums">
                         {formatCurrency(revenue)}
                     </span>
                 </div>
 
-                <div className="flex justify-between gap-6">
-                    <span className="text-xs font-medium text-gray-500">Despesas</span>
-                    <span className="text-sm font-bold text-rose-500 font-mono">
+                <div className="flex justify-between items-center gap-6">
+                    <span className="text-xs font-bold tracking-wide text-gray-400 uppercase">Despesas</span>
+                    <span className="text-sm font-bold text-rose-500 tabular-nums">
                         {formatCurrency(expenses)}
                     </span>
                 </div>
+            </div>
 
-                <div className="pt-2 border-t border-gray-50 flex justify-between gap-6 mt-1">
-                    <span className="text-xs font-bold text-gray-600">Saldo Líquido</span>
-                    <span className={`text-sm font-bold font-mono ${balance >= 0 ? 'text-indigo-600' : 'text-orange-500'
-                        }`}>
-                        {balance >= 0 ? '+' : ''}{formatCurrency(balance)}
-                    </span>
-                </div>
-
-                {data.movingAverage && (
-                    <div className="flex justify-between gap-6 opacity-75 mt-2 pt-2 border-t border-dashed border-gray-100">
-                        <span className="text-[10px] text-amber-600 font-medium">Média Móvel (3m)</span>
-                        <span className="text-xs text-amber-700 font-mono">
-                            {formatCurrency(data.movingAverage)}
-                        </span>
-                    </div>
-                )}
+            <div className="pt-3 flex justify-between items-center gap-6">
+                <span className="text-xs font-bold tracking-wide text-gray-600 uppercase">Saldo</span>
+                <span className={cn(
+                    "text-sm font-black tabular-nums bg-clip-text text-transparent bg-gradient-to-r",
+                    balance >= 0 ? "from-indigo-600 to-purple-600" : "from-orange-500 to-rose-500"
+                )}>
+                    {balance >= 0 ? '+' : ''}{formatCurrency(balance)}
+                </span>
             </div>
         </div>
     );

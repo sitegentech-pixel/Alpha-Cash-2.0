@@ -1,11 +1,9 @@
 import crypto from 'crypto';
 import { createRequire } from 'module';
 
-// ✅ CORREÇÃO: Import correto do pdf-parse v2 para Next.js
-// O pdf-parse v2 exporta { PDFParse }
-let PDFParse: any;
-
 const require = createRequire(import.meta.url);
+const pdfParseModule = require('pdf-parse');
+const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
 
 // ==================== INTERFACES ====================
 
@@ -120,22 +118,6 @@ function inferCategory(description: string): string {
  */
 export async function parsePicPayPDF(pdfBuffer: Buffer): Promise<ParsedTransaction[]> {
     console.log('Starting PicPay PDF parsing...');
-
-    if (!PDFParse) {
-        try {
-            // Import the Node.js specific version to avoid DOMMatrix/canvas errors
-            const lib = require('pdf-parse/node');
-            if (lib.PDFParse) {
-                PDFParse = lib.PDFParse;
-            } else {
-                console.error('Unexpected pdf-parse export structure:', Object.keys(lib));
-                throw new Error('PDFParse class not found in package');
-            }
-        } catch (error) {
-            console.error('Failed to load pdf-parse:', error);
-            throw new Error('Could not load pdf-parse library');
-        }
-    }
 
     let parser: any = null;
     try {

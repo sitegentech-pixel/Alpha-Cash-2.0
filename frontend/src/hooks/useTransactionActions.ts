@@ -46,6 +46,31 @@ export function useTransactionActions(onSuccess?: () => void) {
         setIsModalOpen(false);
     };
 
+    async function updateTransaction(transactionId: string, updates: Partial<Transaction>) {
+        setIsLoading(true);
+        try {
+            const response = await fetch(`/api/transactions/${transactionId}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updates)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'Failed to update transaction');
+            }
+
+            if (onSuccess) onSuccess();
+            return true;
+        } catch (error) {
+            console.error('Error in updateTransaction:', error);
+            alert('Erro ao atualizar transação: ' + (error instanceof Error ? error.message : String(error)));
+            return false;
+        } finally {
+            setIsLoading(false);
+        }
+    }
+
     async function deleteTransaction(transactionId: string) {
         if (!confirm('Tem certeza que deseja excluir esta transação?')) return false;
 
@@ -79,6 +104,7 @@ export function useTransactionActions(onSuccess?: () => void) {
         openMarkModal,
         closeMarkModal,
         toggleInternalTransfer,
+        updateTransaction,
         deleteTransaction,
         isLoading
     };

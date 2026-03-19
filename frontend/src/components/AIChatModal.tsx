@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import {
     Sparkles, Send, Loader2, Download, Trash2, X,
     ThumbsUp, ThumbsDown, Zap, Plus, MessageSquare,
-    Settings, ChevronRight, History
+    Settings, ChevronRight, History, Pin, PinOff
 } from 'lucide-react';
 import { AI_PERSONALITIES, Personality } from '@/lib/ai-personalities';
 import { PersonalitySelector } from './PersonalitySelector';
@@ -26,6 +26,7 @@ interface Conversation {
     personality: string;
     last_message_at: string;
     is_active: boolean;
+    is_pinned: boolean;
 }
 
 interface AIChatModalProps {
@@ -38,7 +39,7 @@ export function AIChatModal({ isOpen, onClose }: AIChatModalProps) {
     const [input, setInput] = useState('');
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [isCreatingChat, setIsCreatingChat] = useState(false);
-    const [selectedPersonality, setSelectedPersonality] = useState<string>('professor');
+    const [selectedPersonality, setSelectedPersonality] = useState<string>('pure');
     const [showPersonalitySelector, setShowPersonalitySelector] = useState(false);
     const [conversationId, setConversationId] = useState<string | null>(null);
     const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -109,7 +110,7 @@ export function AIChatModal({ isOpen, onClose }: AIChatModalProps) {
             if (data.messages) {
                 setMessages(data.messages);
                 setConversationId(data.conversationId);
-                setSelectedPersonality(data.personality || 'professor');
+                setSelectedPersonality(data.personality || 'pure');
             }
         } catch (err) {
             console.error('Error loading thread:', err);
@@ -128,7 +129,7 @@ export function AIChatModal({ isOpen, onClose }: AIChatModalProps) {
                 if (data.conversationId) {
                     setConversationId(data.conversationId);
                     setMessages(data.messages || []);
-                    setSelectedPersonality(data.personality || 'professor');
+                    setSelectedPersonality(data.personality || 'pure');
                 } else {
                     startNewConversation();
                 }
@@ -209,6 +210,36 @@ export function AIChatModal({ isOpen, onClose }: AIChatModalProps) {
         }
     };
 
+    const deleteConversation = async (id: string) => {
+        if (!confirm('Deseja excluir esta conversa permanentemente?')) return;
+        try {
+            const res = await fetch(`/api/ai/conversations/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Falha ao excluir');
+            if (conversationId === id) {
+                setConversationId(null);
+                setMessages([]);
+                startNewConversation();
+            }
+            loadConversations();
+        } catch (err) {
+            console.error('Error deleting conversation:', err);
+        }
+    };
+
+    const togglePin = async (id: string, isPinned: boolean) => {
+        try {
+            const res = await fetch(`/api/ai/conversations/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_pinned: isPinned })
+            });
+            if (!res.ok) throw new Error('Falha ao fixar');
+            loadConversations();
+        } catch (err) {
+            console.error('Error pinning conversation:', err);
+        }
+    };
+
     if (!isOpen) return null;
 
     return (
@@ -232,16 +263,70 @@ export function AIChatModal({ isOpen, onClose }: AIChatModalProps) {
                     </div>
 
                     <div className="flex-1 overflow-y-auto p-3 space-y-1 bg-gray-50/50">
-                        {conversations.map((conv) => (
-                            <button
+                        {/* Pinned Section */}
+                        {conversations.some(c => c.is_pinned) && (
+                            <div className="mb-4">
+                                <h4 className="px-4 py-2 text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em]">Prioritárias</h4>
+                                {conversations.filter(c => c.is_pinned).map((conv) => (
+                                    <div
+                                        key={conv.conversation_id}
+                                        className={`w-full group/item relative p-3 rounded-2xl flex items-center transition-all ${conversationId === conv.conversation_id
+                                            ? 'bg-white shadow-md ring-1 ring-black/5'
+                                            : 'hover:bg-white/60'
+                                            }`}
+                                    >
+                                        <button
+                                            onClick={() => loadConversationThreads(conv.conversation_id)}
+                                            className="flex-1 flex items-start gap-3 min-w-0"
+                                        >
+                                            <div className="mt-1">
+                                                <MessageSquare size={16} className={conversationId === conv.conversation_id ? 'text-indigo-600' : 'text-gray-400'} />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className={`text-sm font-semibold truncate ${conversationId === conv.conversation_id ? 'text-gray-900' : 'text-gray-600'}`}>
+                                                    {conv.title || 'Nova Conversa'}
+                                                </p>
+                                                <p className="text-[10px] text-gray-400 mt-1 uppercase tracking-wider font-bold">
+                                                    {conv.personality}
+                                                </p>
+                                            </div>
+                                        </button>
+
+                                        <div className="hidden group-hover/item:flex items-center gap-1 ml-2">
+                                            <button
+                                                onClick={(e) => togglePin(conv.conversation_id, false)}
+                                                className="p-1.5 hover:bg-indigo-50 rounded-lg text-indigo-400 hover:text-indigo-600"
+                                                title="Desafixar"
+                                            >
+                                                <PinOff size={14} />
+                                            </button>
+                                            <button
+                                                onClick={(e) => deleteConversation(conv.conversation_id)}
+                                                className="p-1.5 hover:bg-red-50 rounded-lg text-gray-300 hover:text-red-500"
+                                                title="Excluir"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                                <div className="mt-4 border-t border-gray-100 mx-4"></div>
+                            </div>
+                        )}
+
+                        {/* Regular Conversations */}
+                        {conversations.filter(c => !c.is_pinned).map((conv) => (
+                            <div
                                 key={conv.conversation_id}
-                                onClick={() => loadConversationThreads(conv.conversation_id)}
-                                className={`w-full text-left p-4 rounded-2xl transition-all group relative ${conversationId === conv.conversation_id
+                                className={`w-full group/item relative p-3 rounded-2xl flex items-center transition-all ${conversationId === conv.conversation_id
                                     ? 'bg-white shadow-md ring-1 ring-black/5'
                                     : 'hover:bg-white/60'
                                     }`}
                             >
-                                <div className="flex items-start gap-3">
+                                <button
+                                    onClick={() => loadConversationThreads(conv.conversation_id)}
+                                    className="flex-1 flex items-start gap-3 min-w-0"
+                                >
                                     <div className="mt-1">
                                         <MessageSquare size={16} className={conversationId === conv.conversation_id ? 'text-indigo-600' : 'text-gray-400'} />
                                     </div>
@@ -253,8 +338,25 @@ export function AIChatModal({ isOpen, onClose }: AIChatModalProps) {
                                             {conv.personality} • {new Date(conv.last_message_at).toLocaleDateString()}
                                         </p>
                                     </div>
+                                </button>
+
+                                <div className="hidden group-hover/item:flex items-center gap-1 ml-2">
+                                    <button
+                                        onClick={(e) => togglePin(conv.conversation_id, true)}
+                                        className="p-1.5 hover:bg-indigo-50 rounded-lg text-gray-300 hover:text-indigo-400"
+                                        title="Fixar"
+                                    >
+                                        <Pin size={14} />
+                                    </button>
+                                    <button
+                                        onClick={(e) => deleteConversation(conv.conversation_id)}
+                                        className="p-1.5 hover:bg-red-50 rounded-lg text-gray-300 hover:text-red-500"
+                                        title="Excluir"
+                                    >
+                                        <Trash2 size={14} />
+                                    </button>
                                 </div>
-                            </button>
+                            </div>
                         ))}
                     </div>
                 </div>

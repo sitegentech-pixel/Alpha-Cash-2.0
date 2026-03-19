@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" width="280" height="64">
+  <!-- ALPHA (pequeno, tracking largo) -->
+  <text
+    x="140" y="14"
+    text-anchor="middle"
+    font-family="'Helvetica Neue', Helvetica, Arial, sans-serif"
+    font-size="9"
+    font-weight="300"
+    letter-spacing="5"
+    fill="#7C3AED"
+    opacity="0.75"
+  >ALPHA</text>
+
+  <!-- Linha esquerda -->
+  <line x1="18" y1="40" x2="72" y2="40" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Onda ECG centralizada -->
+  <polyline
+    points="72,40 84,40 92,18 100,58 110,26 118,40 130,40"
+    fill="none"
+    stroke="#7C3AED"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+
+  <!-- Linha direita -->
+  <line x1="130" y1="40" x2="184" y2="40" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Cash (texto principal, refinado) -->
+  <text
+    x="222" y="46"
+    text-anchor="middle"
+    font-family="'Helvetica Neue', Helvetica, Arial, sans-serif"
+    font-size="22"
+    font-weight="200"
+    letter-spacing="1.5"
+    fill="#7C3AED"
+  >Cash</text>
+
+  <!-- Separador vertical sutil entre onda e texto -->
+  <line x1="192" y1="28" x2="192" y2="52" stroke="#7C3AED" stroke-width="0.6" opacity="0.3"/>
+</svg>

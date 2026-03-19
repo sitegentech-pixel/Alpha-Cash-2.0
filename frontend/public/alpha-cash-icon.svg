@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Fundo roxo com cantos arredondados -->
+  <rect width="64" height="64" rx="14" fill="#7C3AED"/>
+
+  <!-- Linha esquerda -->
+  <line x1="5" y1="34" x2="16" y2="34" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Onda ECG compacta -->
+  <polyline
+    points="16,34 21,34 26,18 31,50 36,24 41,34 48,34"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+
+  <!-- Linha direita -->
+  <line x1="48" y1="34" x2="59" y2="34" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+</svg>

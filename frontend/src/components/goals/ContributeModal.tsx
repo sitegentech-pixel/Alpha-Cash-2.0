@@ -1,131 +1,140 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { X, DollarSign, Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
-
-interface Goal {
-    id: string;
-    title: string;
-    icon?: string;
-}
+import { useState } from "react";
+import { 
+  X, 
+  ArrowRight,
+  Plane, Car, Home, ShoppingBag, GraduationCap, Heart, 
+  Smartphone, Baby, Briefcase, Palmtree, Dumbbell, Music, 
+  Coffee, Gamepad2, Book, Camera, Bike, Star,
+  PiggyBank, TrendingUp, CreditCard, Sparkles,
+  Target
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Goal, goalsApi } from "@/lib/api-logic/goals-service";
+import { useAuth } from "@/lib/hooks/use-auth";
+import { toast } from "sonner";
 
 interface ContributeModalProps {
-    goal: Goal;
-    onClose: () => void;
-    onSuccess: () => void;
+  isOpen: boolean;
+  onClose: () => void;
+  goal: Goal;
+  onSuccess: () => void;
 }
 
-export function ContributeModal({ goal, onClose, onSuccess }: ContributeModalProps) {
-    const [amount, setAmount] = useState('');
-    const [description, setDescription] = useState('');
-    const [loading, setLoading] = useState(false);
+const iconMap: Record<string, any> = {
+  Plane, Car, Home, ShoppingBag, GraduationCap, Heart, 
+  Smartphone, Baby, Briefcase, Palmtree, Dumbbell, Music, 
+  Coffee, Gamepad2, Book, Camera, Bike, Star,
+  PiggyBank, TrendingUp, CreditCard, Sparkles
+};
 
-    async function handleSubmit(e: React.FormEvent) {
-        e.preventDefault();
-        if (!amount || parseFloat(amount) <= 0) {
-            toast.error('Informe um valor válido');
-            return;
-        }
+export default function ContributeModal({ isOpen, onClose, goal, onSuccess }: ContributeModalProps) {
+  const { token } = useAuth();
+  const [amount, setAmount] = useState("");
+  const [loading, setLoading] = useState(false);
 
-        setLoading(true);
-        try {
-            const response = await fetch(`/api/goals/${goal.id}/contribute`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    amount: parseFloat(amount),
-                    description: description || `Contribuição para ${goal.title}`
-                })
-            });
-
-            if (!response.ok) throw new Error('Erro ao salvar contribuição');
-
-            toast.success('Contribuição adicionada com sucesso!');
-            onSuccess();
-        } catch (error: any) {
-            toast.error(error.message);
-        } finally {
-            setLoading(false);
-        }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!amount || Number(amount) <= 0) {
+      toast.error("Insira um valor válido");
+      return;
     }
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
-                <div className="p-6 border-b border-slate-100 flex justify-between items-center">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-xl">
-                            {goal.icon || '🎯'}
-                        </div>
-                        <div>
-                            <h2 className="text-xl font-bold text-slate-900">Contribuir</h2>
-                            <p className="text-sm text-slate-500 truncate max-w-[200px]">{goal.title}</p>
-                        </div>
-                    </div>
-                    <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-xl transition-colors">
-                        <X size={20} className="text-slate-400" />
-                    </button>
-                </div>
+    if (!token) return;
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                    <div>
-                        <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                            Valor da Contribuição
-                        </label>
-                        <div className="relative">
-                            <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400">R$</span>
-                            <input
-                                type="number"
-                                step="0.01"
-                                required
-                                autoFocus
-                                value={amount}
-                                onChange={(e) => setAmount(e.target.value)}
-                                placeholder="0,00"
-                                className="w-full pl-12 pr-4 py-3 bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl outline-none transition-all font-bold text-lg"
-                            />
-                        </div>
-                    </div>
+    try {
+      setLoading(true);
+      await goalsApi.contribute(goal.id, Number(amount), "Contribuição via painel de metas", token);
+      toast.success("Contribuição realizada com sucesso!");
+      onSuccess();
+      onClose();
+      setAmount("");
+    } catch (error) {
+      console.error("Erro ao contribuir:", error);
+      toast.error("Não foi possível realizar a contribuição.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-                    <div>
-                        <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                            Descrição (Opcional)
-                        </label>
-                        <input
-                            type="text"
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="Ex: Economia do mês"
-                            className="w-full px-4 py-3 bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl outline-none transition-all"
-                        />
-                    </div>
+  const IconComponent = iconMap[goal.icon] || Target;
+  const accentColor = goal.color || "#8B5CF6";
 
-                    <div className="pt-4 flex gap-3">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="flex-1 px-6 py-3 bg-slate-100 text-slate-600 rounded-2xl font-bold hover:bg-slate-200 transition-all"
-                        >
-                            Cancelar
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="flex-2 px-8 py-3 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all shadow-lg shadow-slate-200 disabled:opacity-50 flex items-center justify-center gap-2"
-                        >
-                            {loading ? (
-                                <>
-                                    <Loader2 size={18} className="animate-spin" />
-                                    Salvando...
-                                </>
-                            ) : (
-                                'Salvar Contribuição'
-                            )}
-                        </button>
-                    </div>
-                </form>
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+        className="absolute inset-0 bg-[#1A1A2E]/60 backdrop-blur-sm"
+      />
+
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        className="relative w-full max-w-sm bg-white rounded-[2.5rem] shadow-2xl overflow-hidden p-8"
+      >
+        <button 
+          onClick={onClose}
+          className="absolute top-6 right-6 p-2 bg-gray-50 text-gray-400 hover:text-gray-600 rounded-xl transition-all"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="flex flex-col items-center text-center">
+          <div 
+            className="w-20 h-20 rounded-3xl flex items-center justify-center mb-6 shadow-sm"
+            style={{ backgroundColor: `${accentColor}15`, color: accentColor }}
+          >
+            <IconComponent className="w-10 h-10" />
+          </div>
+          
+          <h2 className="text-xl font-bold text-[#1A1A2E] mb-1">Contribuir para Meta</h2>
+          <p className="text-sm text-gray-400 mb-8">{goal.title}</p>
+
+          <form onSubmit={handleSubmit} className="w-full space-y-6">
+            <div className="relative group">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl font-bold text-gray-300 group-focus-within:text-[#8B5CF6] transition-colors">R$</span>
+              <input
+                autoFocus
+                type="number"
+                step="0.01"
+                placeholder="0,00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full bg-gray-50 border-2 border-transparent rounded-2xl pl-12 pr-4 py-4 text-2xl font-bold text-[#1A1A2E] placeholder:text-gray-200 focus:bg-white focus:border-[#8B5CF6] focus:ring-4 focus:ring-[#8B5CF6]/5 outline-none transition-all text-center"
+              />
             </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {[50, 100, 500].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setAmount(val.toString())}
+                  className="py-2.5 rounded-xl border border-gray-100 text-xs font-bold text-gray-400 hover:border-[#8B5CF6] hover:text-[#8B5CF6] hover:bg-[#EDE9FE] transition-all"
+                >
+                  + R$ {val}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-[#8B5CF6] text-white rounded-full py-4 font-bold shadow-[0_8px_20px_rgba(139,92,246,0.3)] hover:bg-[#7C3AED] hover:shadow-[0_8px_25px_rgba(139,92,246,0.4)] transition-all flex items-center justify-center gap-2 group disabled:opacity-50"
+            >
+              <span>{loading ? "Processando..." : "Confirmar Depósito"}</span>
+              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+            </button>
+          </form>
         </div>
-    );
+      </motion.div>
+    </div>
+  );
 }

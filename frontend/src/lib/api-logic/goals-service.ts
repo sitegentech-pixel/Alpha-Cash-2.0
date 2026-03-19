@@ -167,3 +167,11 @@ export async function deleteGoal(goalId: string, userId: string, token: string):
     if (error) throw new Error(`Erro ao deletar meta: ${error.message}`);
 }
 
+export const goalsApi = {
+  getGoals,
+  createGoal,
+  updateGoal,
+  deleteGoal,
+  contribute: addContribution
+};
+

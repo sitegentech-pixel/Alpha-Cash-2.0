@@ -1,8 +1,229 @@
 @import "tailwindcss";
 
+@theme {
+  --color-indigo-50: rgb(238, 242, 255);
+  --color-indigo-100: rgb(224, 231, 255);
+  --color-indigo-600: rgb(79, 70, 229);
+  --color-indigo-700: rgb(67, 56, 202);
+  --color-purple-50: rgb(250, 245, 255);
+  --color-purple-100: rgb(243, 232, 255);
+  --color-purple-600: rgb(147, 51, 234);
+  --color-purple-700: rgb(126, 34, 206);
+  --color-emerald-50: rgb(236, 253, 245);
+  --color-emerald-600: rgb(5, 150, 105);
+  --color-rose-50: rgb(255, 241, 242);
+  --color-rose-600: rgb(225, 29, 72);
+  --color-gray-50: #FBFBFB;
+  --color-gray-100: #F7F7F8;
+  --color-gray-200: #EDEDEF;
+  --color-gray-400: #9CA3AF;
+  --color-gray-500: #6B7280;
+  --color-gray-600: #4B5563;
+  --color-gray-700: #374151;
+  --color-gray-900: #111827;
+
+  --shadow-soft: 0 2px 10px rgba(0, 0, 0, 0.02);
+  --shadow-soft-md: 0 4px 20px rgba(0, 0, 0, 0.03);
+  --shadow-soft-lg: 0 8px 30px rgba(0, 0, 0, 0.04);
+  --shadow-soft-xl: 0 12px 40px rgba(0, 0, 0, 0.06);
+  --shadow-soft-2xl: 0 25px 100px rgba(0, 0, 0, 0.12);
+  --shadow-indigo: 0 10px 40px rgba(99, 102, 241, 0.08);
+  --shadow-indigo-lg: 0 15px 40px rgba(99, 102, 241, 0.15);
+  --shadow-indigo-xl: 0 20px 60px rgba(99, 102, 241, 0.25);
+  --shadow-purple: 0 10px 40px rgba(147, 51, 234, 0.08);
+  --shadow-purple-lg: 0 15px 40px rgba(147, 51, 234, 0.15);
+  --shadow-emerald: 0 8px 20px rgba(5, 150, 105, 0.12);
+  --shadow-rose: 0 8px 20px rgba(225, 29, 72, 0.12);
+  --shadow-glow: 0 0 30px rgba(99, 102, 241, 0.2);
+  --shadow-glow-lg: 0 0 60px rgba(99, 102, 241, 0.3);
+  --shadow-inner-soft: inset 0 2px 4px rgba(0, 0, 0, 0.03);
+
+  --spacing-4-5: 1.125rem;
+  --spacing-5-5: 1.375rem;
+  --spacing-6-5: 1.625rem;
+  --spacing-7-5: 1.875rem;
+  --spacing-8-5: 2.125rem;
+  --spacing-9-5: 2.375rem;
+  --spacing-11: 2.75rem;
+  --spacing-13: 3.25rem;
+  --spacing-15: 3.75rem;
+  --spacing-17: 4.25rem;
+  --spacing-18: 4.5rem;
+
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: 0.875rem;
+  --text-xs: 0.6875rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.1875rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2.125rem;
+  --text-4xl--line-height: 2.5rem;
+  --text-5xl: 2.75rem;
+  --text-5xl--line-height: 3rem;
+  --text-6xl: 3.5rem;
+  --text-6xl--line-height: 3.75rem;
+
+  --tracking-tightest: -0.05em;
+  --tracking-tighter: -0.025em;
+  --tracking-tight: -0.0125em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.0125em;
+  --tracking-wider: 0.05em;
+  --tracking-widest: 0.1em;
+  --tracking-ultra: 0.15em;
+
+  --animate-slide-up: slideUp 0.4s ease-out;
+  --animate-slide-down: slideDown 0.4s ease-out;
+  --animate-slide-left: slideLeft 0.4s ease-out;
+  --animate-slide-right: slideRight 0.4s ease-out;
+  --animate-fade-in-up: fadeInUp 0.5s ease-out;
+  --animate-fade-in-down: fadeInDown 0.5s ease-out;
+  --animate-scale-in: scaleIn 0.3s ease-out;
+  --animate-bounce-subtle: bounceSubtle 1s ease-in-out infinite;
+  --animate-shimmer: shimmer 2s linear infinite;
+  --animate-glow-pulse: glowPulse 2s ease-in-out infinite;
+}
+
+@keyframes slideUp {
+  0% {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideDown {
+  0% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideLeft {
+  0% {
+    transform: translateX(20px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideRight {
+  0% {
+    transform: translateX(-20px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInUp {
+  0% {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInDown {
+  0% {
+    transform: translateY(-30px);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  0% {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bounceSubtle {
+
+  0%,
+  100% {
+    transform: translateY(-5%);
+  }
+
+  50% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes glowPulse {
+
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
 :root {
   --background: #f9fafb;
   --foreground: #111827;
+  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pb-safe-area {
+  padding-bottom: env(safe-area-inset-bottom, 16px);
 }
 
 body {
@@ -64,4 +285,23 @@ body {
 
 .animate-in {
   animation: fadeInUp 0.2s ease-out;
+}
+
+/* custom scrollbar for Deep Dive */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+  border-radius: 10px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #5568d3 0%, #63408a 100%);
 }

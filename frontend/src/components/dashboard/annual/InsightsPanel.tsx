@@ -89,41 +89,41 @@ export function InsightsPanel({ months, totalRevenue, totalExpenses, year }: Ins
     if (!insights.length) return null;
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
-            <div className="flex items-center gap-2 mb-6">
-                <div className="p-2.5 bg-indigo-50 rounded-xl text-indigo-600">
-                    <Lightbulb size={20} strokeWidth={2.5} />
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-6 lg:p-8 flex flex-col gap-6">
+            <div className="flex items-center gap-4">
+                <div className="p-3 bg-[#8B5CF6]/10 text-[#8B5CF6] rounded-2xl flex-shrink-0">
+                    <Lightbulb size={24} strokeWidth={2} />
                 </div>
                 <div>
-                    <h3 className="text-lg font-bold text-gray-900 leading-none">Sinais Automáticos</h3>
-                    <p className="text-xs text-gray-400 mt-1 font-medium select-none uppercase tracking-wider">Análise de Inteligência</p>
+                    <h3 className="text-lg lg:text-xl font-semibold text-[#1A1A2E] tracking-tight">Sinais Automáticos</h3>
+                    <p className="text-sm text-slate-500 mt-1">Análise de Inteligência</p>
                 </div>
             </div>
 
             <div className="space-y-4">
                 {insights.map((insight, idx) => (
-                    <div key={idx} className={`p-4 rounded-xl border ${insight.type === 'positive' ? 'bg-green-50 border-green-100' :
-                        insight.type === 'negative' ? 'bg-red-50 border-red-100' :
-                            insight.type === 'warning' ? 'bg-orange-50 border-orange-100' :
-                                'bg-gray-50 border-gray-100'
+                    <div key={idx} className={`p-5 rounded-2xl border ${insight.type === 'positive' ? 'bg-emerald-50/50 border-emerald-100/50' :
+                        insight.type === 'negative' ? 'bg-rose-50/50 border-rose-100/50' :
+                            insight.type === 'warning' ? 'bg-amber-50/50 border-amber-100/50' :
+                                'bg-slate-50/50 border-slate-100'
                         }`}>
-                        <div className="flex items-start gap-3">
-                            <div className={`mt-0.5 ${insight.type === 'positive' ? 'text-green-600' :
-                                insight.type === 'negative' ? 'text-red-600' :
-                                    insight.type === 'warning' ? 'text-orange-600' :
-                                        'text-gray-600'
+                        <div className="flex items-start gap-3.5">
+                            <div className={`mt-0.5 p-1.5 rounded-full ${insight.type === 'positive' ? 'bg-emerald-100/50 text-emerald-600' :
+                                insight.type === 'negative' ? 'bg-rose-100/50 text-rose-600' :
+                                    insight.type === 'warning' ? 'bg-amber-100/50 text-amber-600' :
+                                        'bg-slate-200/50 text-slate-600'
                                 }`}>
-                                <insight.icon size={18} />
+                                <insight.icon size={18} strokeWidth={2.5} />
                             </div>
-                            <div>
-                                <h4 className={`text-sm font-bold mb-1 ${insight.type === 'positive' ? 'text-green-800' :
-                                    insight.type === 'negative' ? 'text-red-800' :
-                                        insight.type === 'warning' ? 'text-orange-800' :
-                                            'text-gray-800'
+                            <div className="flex-1">
+                                <h4 className={`text-sm font-semibold mb-1 tracking-tight ${insight.type === 'positive' ? 'text-emerald-800' :
+                                    insight.type === 'negative' ? 'text-rose-800' :
+                                        insight.type === 'warning' ? 'text-amber-800' :
+                                            'text-slate-800'
                                     }`}>
                                     {insight.title}
                                 </h4>
-                                <p className="text-xs text-gray-600 leading-relaxed">
+                                <p className="text-sm text-slate-600 leading-relaxed">
                                     {insight.description}
                                 </p>
                             </div>
@@ -134,5 +134,3 @@ export function InsightsPanel({ months, totalRevenue, totalExpenses, year }: Ins
         </div>
     );
 }
-
-// Add simple style for scrollbar if needed, or rely on global CSS

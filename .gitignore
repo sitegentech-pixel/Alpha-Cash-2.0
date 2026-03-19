@@ -8,3 +8,40 @@ node_modules/
 dist/
 *.log
 .DS_Store
+
+# Claude/Agent internals
+.claude/
+.agent/
+
+# Debug e scripts temporários na raiz
+test-api.js
+test-backend-config.js
+test-chat.js
+dashboard.png
+minimalist-fintech-logo*.jpeg
+
+# Debug e scripts temporários — frontend
+frontend/fix2.js
+frontend/tmp-fix.js
+frontend/pdf_output.txt
+frontend/test-proxy.js
+frontend/test-proxy-config.js
+frontend/teste-api-upload.ts
+frontend/teste-dump-pdf.ts
+frontend/teste-next-pluxee.ts
+frontend/test-results/
+
+# Debug e scripts temporários — supafinance
+supafinance/check-rls.js
+supafinance/check-schema.js
+supafinance/check-schema.ts
+supafinance/check-transactions.js
+supafinance/check-transactions.ts
+supafinance/debug-bb.ts
+supafinance/debug_patch.js
+supafinance/seed_users.js
+supafinance/create_test_users.ts
+supafinance/test-bb-caixa.ts
+supafinance/test-isolation.sql
+supafinance/test_deep_dive.ts
+supafinance/teste-parsers.ts

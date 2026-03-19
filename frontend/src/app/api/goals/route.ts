@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/api-logic/supabase-admin';
+import { getSessionToken } from '@/lib/supabase/get-session-token';
 import { getGoals, createGoal } from '@/lib/api-logic/goals-service';
 
 export async function GET(req: NextRequest) {
@@ -7,54 +7,33 @@ export async function GET(req: NextRequest) {
         const searchParams = req.nextUrl.searchParams;
         const status = searchParams.get('status') || undefined;
 
-        const authHeader = req.headers.get('authorization');
-        let userId: string;
-        let token: string | undefined;
-
-        if (authHeader) {
-            token = authHeader.replace('Bearer ', '');
-            const { data: { user }, error } = await supabase.auth.getUser(token);
-            if (error || !user) return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
-            userId = user.id;
-        } else {
-            const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
-            const { data: existingAccounts } = await supabase.from('accounts').select('user_id').limit(1);
-            userId = existingAccounts && existingAccounts.length > 0 ? existingAccounts[0].user_id : DEFAULT_USER_ID;
-            token = '';
+        const session = await getSessionToken();
+        if (!session) {
+            return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
         }
 
-        const goals = await getGoals(userId, token || '', status);
+        const goals = await getGoals(session.userId, session.token, status);
         return NextResponse.json({ success: true, goals });
 
     } catch (error: any) {
+        console.error('[/api/goals GET]', error);
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
 
 export async function POST(req: NextRequest) {
     try {
-        const goalData = await req.json();
-        const authHeader = req.headers.get('authorization');
-        let userId: string;
-        let token: string | undefined;
-
-        if (authHeader) {
-            token = authHeader.replace('Bearer ', '');
-            const { data: { user }, error } = await supabase.auth.getUser(token);
-            if (error || !user) return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
-            userId = user.id;
-        } else {
-            const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
-            const { data: existingAccounts } = await supabase.from('accounts').select('user_id').limit(1);
-            userId = existingAccounts && existingAccounts.length > 0 ? existingAccounts[0].user_id : DEFAULT_USER_ID;
-            token = '';
+        const session = await getSessionToken();
+        if (!session) {
+            return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
         }
 
-        const goal = await createGoal(userId, goalData, token || '');
+        const goalData = await req.json();
+        const goal = await createGoal(session.userId, goalData, session.token);
         return NextResponse.json({ success: true, goal });
 
     } catch (error: any) {
+        console.error('[/api/goals POST]', error);
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 }
-

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { parseNubankCSV } from '@/lib/api-logic/parse-nubank';
 import { parsePicPayPDF } from '@/lib/api-logic/parse-picpay';
+import { parseInterCSV } from '@/lib/api-logic/parse-inter';
+import { parsePluxeePDF } from '@/lib/api-logic/parse-pluxee';
+import { parseBBPDF } from '@/lib/api-logic/parse-bb';
+import { parseCaixaPDF } from '@/lib/api-logic/parse-caixa';
 import { supabase, createAuthClient } from '@/lib/api-logic/supabase-admin';
 
 // Force Node.js runtime for pdf-parse compatibility
@@ -23,16 +27,86 @@ export async function POST(req: NextRequest) {
         let transactions;
         let detectedBank: string;
 
-        if (filename.endsWith('.csv')) {
+        if (filename.includes('nubank') || (filename.endsWith('.csv') && !filename.includes('inter') && !filename.includes('extrato'))) {
             const content = buffer.toString('utf-8');
             transactions = parseNubankCSV(content);
-            detectedBank = 'Nubank';
+            detectedBank = 'nubank';
+        } else if (filename.endsWith('.csv') && (filename.includes('inter') || filename.includes('extrato-'))) {
+            const content = buffer.toString('utf-8');
+            transactions = parseInterCSV(content);
+            detectedBank = 'inter';
         } else if (filename.endsWith('.pdf')) {
-            transactions = await parsePicPayPDF(buffer);
-            detectedBank = 'PicPay';
+            try {
+                if (filename.includes('pluxee') || filename.includes('multibeneficio')) {
+                    transactions = await parsePluxeePDF(buffer);
+                    detectedBank = 'pluxee';
+                } else if (filename.includes('picpay')) {
+                    transactions = await parsePicPayPDF(buffer);
+                    detectedBank = 'picpay';
+                } else if (
+                    filename.includes('bb') ||
+                    filename.includes('banco_brasil') ||
+                    filename.includes('banco-brasil') ||
+                    filename.includes('bancobrasil') ||
+                    filename.includes('banco do brasil') ||
+                    filename.includes('banco brasil')
+                ) {
+                    transactions = await parseBBPDF(buffer);
+                    detectedBank = 'bb';
+                } else if (
+                    filename.includes('caixa') ||
+                    filename.includes('cef') ||
+                    filename.includes('caixa_economica') ||
+                    filename.includes('caixa-economica')
+                ) {
+                    transactions = await parseCaixaPDF(buffer);
+                    detectedBank = 'caixa';
+                } else {
+                    // Content-based detection fallback — usa PDFParse class (pdf-parse v2)
+                    let content = '';
+                    try {
+                        const mod = await import('pdf-parse');
+                        const PDFParseClass = (mod as any).PDFParse;
+                        const parser = new PDFParseClass({ data: buffer });
+                        const pdfData = await parser.getText();
+                        content = pdfData.text;
+                        await parser.destroy().catch(() => {});
+                    } catch { /* ignore — content remains '' */ }
+
+                    if (content.includes('Extrato de Conta Corrente') || content.includes('Ag. origem') || content.includes('Banco do Brasil')) {
+                        transactions = await parseBBPDF(buffer);
+                        detectedBank = 'bb';
+                    } else if (
+                        content.includes('Extrato por período') ||
+                        content.includes('CAIXA ECONOMICA FEDERAL') ||
+                        (content.toUpperCase().includes('CAIXA') && content.includes('Histórico/Complemento'))
+                    ) {
+                        transactions = await parseCaixaPDF(buffer);
+                        detectedBank = 'caixa';
+                    } else if (content.includes('PicPay') || content.includes('picpay')) {
+                        transactions = await parsePicPayPDF(buffer);
+                        detectedBank = 'picpay';
+                    } else if (content.includes('Multibenefícios') || content.includes('Multibenef') || content.includes('Pluxee')) {
+                        transactions = await parsePluxeePDF(buffer);
+                        detectedBank = 'pluxee';
+                    } else {
+                        return NextResponse.json({
+                            error: 'Banco não reconhecido',
+                            details: 'Não foi possível identificar o banco pelo conteúdo do PDF. Renomeie o arquivo incluindo o nome do banco (ex: picpay_extrato.pdf, bb_extrato.pdf).'
+                        }, { status: 400 });
+                    }
+                }
+            } catch (err: any) {
+                console.error('Generic PDF parse error:', err);
+                return NextResponse.json({
+                    error: 'Erro ao processar arquivo',
+                    details: err.message || 'Erro durante a extração do PDF'
+                }, { status: 500 });
+            }
         } else {
             return NextResponse.json({
-                error: 'Formato não suportado. Use CSV (Nubank) ou PDF (PicPay)'
+                error: 'Formato não suportado.',
+                details: 'Formatos aceitos: Nubank (CSV), Inter (CSV), PicPay (PDF), Pluxee (PDF), Banco do Brasil (PDF), Caixa Econômica Federal (PDF).'
             }, { status: 400 });
         }
 
@@ -49,6 +123,9 @@ export async function POST(req: NextRequest) {
             }
             userId = user.id;
         } else {
+            if (process.env.NODE_ENV === 'production') {
+                return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+            }
             // Modo de desenvolvimento: usa ou cria usuário padrão
             const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -62,10 +139,7 @@ export async function POST(req: NextRequest) {
                 // Usa o primeiro usuário existente
                 userId = existingAccounts[0].user_id;
             } else {
-                // Banco vazio: usa ID padrão para desenvolvimento
-                // (As contas serão criadas automaticamente ao importar arquivos)
                 userId = DEFAULT_USER_ID;
-                console.log('🔧 [DEV MODE] Usando usuário padrão:', userId);
             }
         }
 
@@ -107,7 +181,11 @@ export async function POST(req: NextRequest) {
                 counterparty_name: t.counterparty_name,
                 counterparty_document: t.counterparty_document,
                 counterparty_bank: t.counterparty_bank,
-                external_id: t.external_id,
+                category: t.category,
+                is_internal_transfer: t.is_internal_transfer,
+                // Escopo o external_id pela account_id para permitir que o mesmo extrato
+                // seja importado em contas diferentes sem ser bloqueado como duplicata.
+                external_id: `${account!.id}_${t.external_id || `${t.date}-${t.description}-${t.amount}`}`,
             };
         });
 

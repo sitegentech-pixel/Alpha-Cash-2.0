@@ -11,6 +11,7 @@ interface Transaction {
 
 interface TransactionActionsMenuProps {
     transaction: Transaction;
+    onEdit?: () => void;
     onMarkInternal: () => void;
     onUnmarkInternal: () => void;
     onDelete?: () => void;
@@ -18,6 +19,7 @@ interface TransactionActionsMenuProps {
 
 export function TransactionActionsMenu({
     transaction,
+    onEdit,
     onMarkInternal,
     onUnmarkInternal,
     onDelete
@@ -58,7 +60,7 @@ export function TransactionActionsMenu({
                         className="w-full px-4 py-2.5 text-left text-sm font-semibold text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 flex items-center gap-3 transition-colors"
                         onClick={() => {
                             setIsOpen(false);
-                            // handleEdit
+                            if (onEdit) onEdit();
                         }}
                     >
                         <Edit2 size={16} className="text-gray-400" />

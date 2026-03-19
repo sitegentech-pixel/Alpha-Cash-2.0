@@ -4,7 +4,8 @@ import React, { useState, useCallback, useEffect } from 'react';
 import {
     Users, Building2, Star, UserCheck, Search,
     SlidersHorizontal, ArrowDownAZ, ArrowDownWideNarrow,
-    TrendingUp, RefreshCw, X, ArrowLeft,
+    TrendingUp, RefreshCw, X, ArrowLeft, Scan, LayoutGrid, List, ArrowUpDown, Tag, Loader2,
+    ChevronDown,
 } from 'lucide-react';
 import { BeneficiaryCard } from '@/components/BeneficiaryCard';
 import { BeneficiaryDetailPanel } from '@/components/BeneficiaryDetailPanel';
@@ -41,6 +42,20 @@ export default function BeneficiariesPage() {
     const [categoryFilter, setCategoryFilter] = useState('all');
     const [sortBy, setSortBy] = useState('amount');
     const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState<string | null>(null);
+    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+    // Persistence of viewMode
+    useEffect(() => {
+        const saved = localStorage.getItem('beneficiarios_view_mode') as 'grid' | 'list';
+        if (saved && (saved === 'grid' || saved === 'list')) {
+            setViewMode(saved);
+        }
+    }, []);
+
+    const toggleViewMode = (mode: 'grid' | 'list') => {
+        setViewMode(mode);
+        localStorage.setItem('beneficiarios_view_mode', mode);
+    };
 
     const fetchBeneficiaries = useCallback(async (silent = false) => {
         if (!silent) setLoading(true);
@@ -215,62 +230,90 @@ export default function BeneficiariesPage() {
     });
 
     return (
-        <main className="min-h-screen bg-[#f9fafb] p-4 md:p-6 lg:p-8 max-w-[1400px] mx-auto">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-                <div className="flex items-center gap-3">
+        <main className="min-h-screen bg-[#F5F5F7] px-4 py-6 md:px-6 md:py-8 lg:px-8">
+            {/* Topbar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+                <div className="flex items-center gap-4">
                     <a
                         href="/dashboard"
-                        className="p-2 hover:bg-gray-100 rounded-xl transition-colors text-gray-400 hover:text-gray-600"
+                        className="p-2 hover:bg-white rounded-full transition-all text-gray-400 hover:text-[#8B5CF6] group shadow-sm bg-white"
+                        aria-label="Voltar para Dashboard"
                     >
-                        <ArrowLeft size={20} />
+                        <ArrowLeft size={18} className="group-hover:-translate-x-0.5 transition-transform" />
                     </a>
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Beneficiários</h1>
-                        <p className="text-sm text-gray-400 font-medium">Gerencie e categorize seus pagamentos</p>
+                        <h1 className="text-xl md:text-2xl font-bold text-[#1A1A2E] tracking-tight">Beneficiários</h1>
+                        <p className="text-[10px] md:text-xs text-gray-400 font-medium tracking-wide">Gerencie e categorize seus pagamentos</p>
                     </div>
                 </div>
 
                 <button
                     onClick={handleExtract}
                     disabled={extracting}
-                    className="flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white px-5 py-2.5 rounded-2xl font-semibold shadow-lg shadow-emerald-200 transition-all hover:scale-[1.03] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100 text-sm"
+                    className="flex items-center justify-center gap-2 bg-[#8B5CF6] text-white px-6 py-2.5 md:py-2 rounded-full font-medium shadow-[0_4px_14px_rgba(139,92,246,0.3)] hover:bg-[#7C3AED] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed text-sm"
                 >
-                    <RefreshCw size={16} className={extracting ? 'animate-spin' : ''} />
-                    {extracting ? 'Extraindo...' : 'Extrair Beneficiários'}
+                    {extracting ? <Loader2 size={16} className="animate-spin" /> : <Scan size={16} />}
+                    <span className="hidden md:inline">
+                        {extracting ? 'Analisando...' : 'Identificar Beneficiários'}
+                    </span>
+                    <span className="md:hidden">
+                        {extracting ? 'Analisando...' : 'Identificar'}
+                    </span>
                 </button>
             </div>
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                <StatCard icon={Users} label="Total" value={totalCount} color="indigo" />
-                <StatCard icon={UserCheck} label="Pessoas" value={personCount} color="blue" />
-                <StatCard icon={Building2} label="Empresas" value={businessCount} color="amber" />
-                <StatCard icon={Star} label="Favoritos" value={favoriteCount} color="rose" />
+            {/* KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <StatCard 
+                    icon={Users} 
+                    label="TOTAL" 
+                    value={totalCount} 
+                    color="indigo" 
+                />
+                <StatCard 
+                    icon={UserCheck} 
+                    label="PESSOAS" 
+                    value={personCount} 
+                    color="green" 
+                />
+                <StatCard 
+                    icon={Building2} 
+                    label="EMPRESAS" 
+                    value={businessCount} 
+                    color="purple" 
+                />
+                <StatCard 
+                    icon={Star} 
+                    label="FAVORITOS" 
+                    value={favoriteCount} 
+                    color="amber" 
+                    emptyText={favoriteCount === 0 ? "Marque beneficiários frequentes" : undefined}
+                />
             </div>
 
-            {/* Search & Filters */}
-            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 mb-6 flex flex-col md:flex-row gap-3">
-                <div className="relative flex-1">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" />
+            {/* Toolbar: Search & Filters */}
+            <div className="bg-white rounded-[2.5rem] shadow-sm p-4 mb-6 flex flex-col lg:flex-row items-stretch lg:items-center gap-4">
+                {/* Search */}
+                <div className="relative flex-1 group">
+                    <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-[#8B5CF6] transition-colors" />
                     <input
                         type="text"
                         placeholder="Buscar beneficiário..."
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-gray-50 border border-gray-100 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-300 transition-all"
+                        className="w-full pl-11 pr-4 py-3 rounded-full bg-gray-50 border border-gray-100 text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-[#A78BFA]/20 focus:border-[#A78BFA] focus:bg-white transition-all"
                     />
                     {search && (
                         <button
                             onClick={() => setSearch('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-500"
                         >
                             <X size={14} />
                         </button>
                     )}
                 </div>
 
-                <div className="flex gap-2 flex-wrap">
+                <div className="flex flex-wrap items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-hide">
                     <FilterSelect
                         icon={<SlidersHorizontal size={14} />}
                         value={typeFilter}
@@ -286,11 +329,11 @@ export default function BeneficiariesPage() {
                     />
 
                     <FilterSelect
-                        icon={<ArrowDownAZ size={14} />}
+                        icon={<Tag size={14} />}
                         value={categoryFilter}
                         onChange={setCategoryFilter}
                         options={[
-                            { value: 'all', label: 'Todas categorias' },
+                            { value: 'all', label: 'Todas as categorias' },
                             ...categories
                                 .filter(c => !c.id.includes('sub'))
                                 .map(c => ({ value: c.name, label: c.name })),
@@ -298,7 +341,7 @@ export default function BeneficiariesPage() {
                     />
 
                     <FilterSelect
-                        icon={<ArrowDownWideNarrow size={14} />}
+                        icon={<ArrowUpDown size={14} />}
                         value={sortBy}
                         onChange={setSortBy}
                         options={[
@@ -307,33 +350,67 @@ export default function BeneficiariesPage() {
                             { value: 'name', label: 'A → Z' },
                         ]}
                     />
+
+                    <div className="h-8 w-px bg-gray-100 mx-2 hidden lg:block" />
+
+                    {/* View Toggle */}
+                    <div className="flex items-center gap-1 p-1 bg-gray-50 rounded-xl border border-gray-100">
+                        <button
+                            onClick={() => toggleViewMode('grid')}
+                            className={`p-1.5 rounded-lg transition-all ${viewMode === 'grid' 
+                                ? 'bg-white text-[#8B5CF6] shadow-sm' 
+                                : 'text-gray-400 hover:text-gray-600'
+                            }`}
+                            title="Visualização em Grade"
+                        >
+                            <LayoutGrid size={18} />
+                        </button>
+                        <button
+                            onClick={() => toggleViewMode('list')}
+                            className={`p-1.5 rounded-lg transition-all ${viewMode === 'list' 
+                                ? 'bg-white text-[#8B5CF6] shadow-sm' 
+                                : 'text-gray-400 hover:text-gray-600'
+                            }`}
+                            title="Visualização em Lista"
+                        >
+                            <List size={18} />
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            {/* Beneficiary List */}
+            {/* List / Grid Container */}
             {loading ? (
-                <div className="flex items-center justify-center py-24">
-                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-200 border-t-indigo-600" />
+                <div className="flex items-center justify-center py-32">
+                    <div className="animate-spin rounded-full h-10 w-10 border-2 border-[#EDE9FE] border-t-[#8B5CF6]" />
                 </div>
             ) : beneficiaries.length === 0 ? (
-                <div className="text-center py-24">
-                    <Users size={48} className="mx-auto text-gray-200 mb-4" />
-                    <h3 className="text-lg font-bold text-gray-400 mb-1">Nenhum beneficiário encontrado</h3>
-                    <p className="text-sm text-gray-300 mb-6">Clique em &quot;Extrair Beneficiários&quot; para começar</p>
+                <div className="flex flex-col items-center justify-center py-32 text-center animate-in fade-in slide-in-from-bottom-4">
+                    <div className="p-6 bg-[#EDE9FE] rounded-[2rem] text-[#A78BFA] mb-6">
+                        <Users size={48} />
+                    </div>
+                    <h3 className="text-xl font-bold text-[#1A1A2E] mb-2">Nenhum beneficiário identificado</h3>
+                    <p className="text-sm text-gray-400 max-w-sm mb-8">
+                        Clique em <strong>Identificar Beneficiários</strong> para analisar suas transações automaticamente
+                    </p>
                     <button
                         onClick={handleExtract}
                         disabled={extracting}
-                        className="bg-emerald-50 text-emerald-600 px-6 py-2.5 rounded-2xl font-semibold hover:bg-emerald-100 transition-colors text-sm"
+                        className="bg-[#8B5CF6] text-white px-8 py-3 rounded-full font-bold shadow-lg shadow-[#8B5CF6]/20 hover:scale-[1.03] active:scale-[0.97] transition-all"
                     >
-                        Iniciar Extração
+                        {extracting ? 'Analisando...' : 'Identificar Agora'}
                     </button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className={viewMode === 'grid' 
+                    ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" 
+                    : "flex flex-col gap-3 w-full"
+                }>
                     {sortedBeneficiaries.map(b => (
                         <BeneficiaryCard
                             key={b.id}
                             beneficiary={b}
+                            viewMode={viewMode}
                             categories={categories}
                             onCategoryChange={handleCategoryChange}
                             onFavoriteToggle={handleFavoriteToggle}
@@ -368,29 +445,34 @@ function StatCard({
     label,
     value,
     color,
+    emptyText,
 }: {
     icon: React.ElementType;
     label: string;
     value: number;
-    color: 'indigo' | 'blue' | 'amber' | 'rose';
+    color: 'indigo' | 'green' | 'purple' | 'amber';
+    emptyText?: string;
 }) {
     const colorMap = {
-        indigo: 'bg-indigo-50 text-indigo-600',
-        blue: 'bg-blue-50 text-blue-600',
-        amber: 'bg-amber-50 text-amber-600',
-        rose: 'bg-rose-50 text-rose-600',
+        indigo: { bg: 'bg-[#EDE9FE]', text: 'text-[#8B5CF6]' },
+        green: { bg: 'bg-[#D1FAE5]', text: 'text-[#10B981]' },
+        purple: { bg: 'bg-[#EDE9FE]', text: 'text-[#A78BFA]' },
+        amber: { bg: 'bg-[#FEF3C7]', text: 'text-[#F59E0B]' },
     };
 
     return (
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-4 transition-all hover:shadow-md">
-            <div className="flex items-center gap-3">
-                <div className={`p-2.5 rounded-xl ${colorMap[color]}`}>
+        <div className="bg-white rounded-2xl shadow-sm p-5 transition-all hover:shadow-md border border-transparent hover:border-gray-50 flex flex-col gap-3 group">
+            <div className="flex items-center justify-between">
+                <div className={`p-2 rounded-xl ${colorMap[color].bg} ${colorMap[color].text} transition-transform group-hover:scale-110`}>
                     <Icon size={18} />
                 </div>
-                <div>
-                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">{label}</span>
-                    <h3 className="text-2xl font-bold text-gray-900">{value}</h3>
-                </div>
+            </div>
+            <div>
+                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{label}</span>
+                <h3 className="text-2xl font-bold text-[#1A1A2E] leading-tight">{value}</h3>
+                {emptyText && (
+                    <p className="text-[10px] text-gray-400 mt-1 font-medium">{emptyText}</p>
+                )}
             </div>
         </div>
     );
@@ -408,17 +490,20 @@ function FilterSelect({
     options: { value: string; label: string }[];
 }) {
     return (
-        <div className="relative flex items-center">
-            <span className="absolute left-3 text-gray-300 pointer-events-none">{icon}</span>
+        <div className="relative flex items-center group">
+            <span className="absolute left-3.5 text-gray-300 pointer-events-none group-focus-within:text-[#8B5CF6] transition-colors">{icon}</span>
             <select
                 value={value}
                 onChange={e => onChange(e.target.value)}
-                className="pl-8 pr-3 py-2.5 rounded-xl bg-gray-50 border border-gray-100 text-sm font-medium text-gray-600 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-200 transition-all"
+                className="pl-9 pr-8 py-2.5 rounded-full bg-white border border-gray-200 text-sm font-semibold text-gray-600 appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#A78BFA]/20 focus:border-[#8B5CF6] transition-all hover:border-gray-300"
             >
                 {options.map(o => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
             </select>
+            <div className="absolute right-3.5 pointer-events-none text-gray-300">
+                <ChevronDown size={12} />
+            </div>
         </div>
     );
 }

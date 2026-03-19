@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" width="280" height="64">
+  <!-- Fundo dark -->
+  <rect width="280" height="64" rx="10" fill="#1A1033"/>
+
+  <!-- ALPHA -->
+  <text
+    x="140" y="14"
+    text-anchor="middle"
+    font-family="'Helvetica Neue', Helvetica, Arial, sans-serif"
+    font-size="9"
+    font-weight="300"
+    letter-spacing="5"
+    fill="#A78BFA"
+    opacity="0.8"
+  >ALPHA</text>
+
+  <!-- Linha esquerda -->
+  <line x1="18" y1="40" x2="72" y2="40" stroke="#A78BFA" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Onda ECG -->
+  <polyline
+    points="72,40 84,40 92,18 100,58 110,26 118,40 130,40"
+    fill="none"
+    stroke="#A78BFA"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+
+  <!-- Linha direita -->
+  <line x1="130" y1="40" x2="184" y2="40" stroke="#A78BFA" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Separador vertical sutil -->
+  <line x1="192" y1="28" x2="192" y2="52" stroke="#A78BFA" stroke-width="0.6" opacity="0.3"/>
+
+  <!-- Cash -->
+  <text
+    x="222" y="46"
+    text-anchor="middle"
+    font-family="'Helvetica Neue', Helvetica, Arial, sans-serif"
+    font-size="22"
+    font-weight="200"
+    letter-spacing="1.5"
+    fill="#ffffff"
+  >Cash</text>
+</svg>

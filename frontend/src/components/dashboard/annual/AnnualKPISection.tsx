@@ -29,7 +29,7 @@ export function AnnualKPISection({
         return (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 {[...Array(4)].map((_, i) => (
-                    <div key={i} className="h-40 bg-gray-100 rounded-xl animate-pulse" />
+                    <div key={i} className="h-32 bg-white rounded-2xl border border-gray-100 animate-pulse" />
                 ))}
             </div>
         );
@@ -39,109 +39,98 @@ export function AnnualKPISection({
     const savingsRate = totalRevenue > 0 ? (netBalance / totalRevenue) * 100 : 0;
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             {/* Total Receitas */}
-            <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border border-green-200 transition-all hover:shadow-md">
-                <div className="flex items-center justify-between mb-3">
-                    <div className="p-3 bg-green-500 rounded-lg shadow-green-200 shadow-lg">
-                        <TrendingUp className="text-white" size={24} />
-                    </div>
-                    <div className="text-right">
-                        <p className="text-xs text-green-700 font-semibold uppercase tracking-wider">Média Mensal</p>
-                        <p className="text-sm font-bold text-green-800">
-                            {formatCurrency(avgMonthlyRevenue)}
-                        </p>
+            <div className="group bg-white rounded-2xl p-5 border border-gray-200/50 shadow-[0_2px_10px_rgb(0,0,0,0.02)] transition-shadow hover:shadow-md">
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-xl bg-[#8B5CF6]/10 text-[#8B5CF6]">
+                            <TrendingUp size={20} />
+                        </div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Receitas</p>
                     </div>
                 </div>
-
-                <p className="text-sm text-green-700 mb-1 font-medium">Total de Receitas</p>
-                <p className="text-2xl xl:text-3xl font-black text-green-900 tracking-tight">
+                <p className="text-2xl font-black tracking-tight text-[#1A1A2E] tabular-nums mt-1">
                     {formatCurrency(totalRevenue)}
                 </p>
+                <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-gray-400">
+                    <span className="text-emerald-500 bg-emerald-50 px-1.5 py-0.5 rounded">
+                        {formatCurrency(avgMonthlyRevenue)}
+                    </span>
+                    média mensal
+                </div>
             </div>
 
             {/* Total Despesas */}
-            <div className="bg-gradient-to-br from-red-50 to-red-100 rounded-xl p-6 border border-red-200 transition-all hover:shadow-md">
-                <div className="flex items-center justify-between mb-3">
-                    <div className="p-3 bg-red-500 rounded-lg shadow-red-200 shadow-lg">
-                        <TrendingDown className="text-white" size={24} />
-                    </div>
-                    <div className="text-right">
-                        <p className="text-xs text-red-700 font-semibold uppercase tracking-wider">Média Mensal</p>
-                        <p className="text-sm font-bold text-red-800">
-                            {formatCurrency(avgMonthlyExpenses)}
-                        </p>
+            <div className="group bg-white rounded-2xl p-5 border border-gray-200/50 shadow-[0_2px_10px_rgb(0,0,0,0.02)] transition-shadow hover:shadow-md">
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-xl bg-gray-100 text-gray-500">
+                            <TrendingDown size={20} />
+                        </div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Despesas</p>
                     </div>
                 </div>
-
-                <p className="text-sm text-red-700 mb-1 font-medium">Total de Despesas</p>
-                <p className="text-2xl xl:text-3xl font-black text-red-900 tracking-tight">
+                <p className="text-2xl font-black tracking-tight text-[#1A1A2E] tabular-nums mt-1">
                     {formatCurrency(totalExpenses)}
                 </p>
+                <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-gray-400">
+                    <span className="text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
+                        {formatCurrency(avgMonthlyExpenses)}
+                    </span>
+                    média mensal
+                </div>
             </div>
 
             {/* Saldo Líquido */}
-            <div className={cn(
-                "bg-gradient-to-br rounded-xl p-6 border transition-all hover:shadow-md",
-                isNetPositive
-                    ? "from-indigo-50 to-indigo-100 border-indigo-200"
-                    : "from-orange-50 to-orange-100 border-orange-200"
-            )}>
-                <div className="flex items-center justify-between mb-3">
-                    <div className={cn(
-                        "p-3 rounded-lg shadow-lg",
-                        isNetPositive ? "bg-indigo-500 shadow-indigo-200" : "bg-orange-500 shadow-orange-200"
-                    )}>
-                        <DollarSign className="text-white" size={24} />
-                    </div>
-                    <div className="text-right">
-                        <p className={cn(
-                            "text-xs font-semibold uppercase tracking-wider",
-                            isNetPositive ? "text-indigo-700" : "text-orange-700"
+            <div className="group bg-white rounded-2xl p-5 border border-gray-200/50 shadow-[0_2px_10px_rgb(0,0,0,0.02)] transition-shadow hover:shadow-md">
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                        <div className={cn(
+                            "p-2.5 rounded-xl",
+                            isNetPositive ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
                         )}>
-                            {isNetPositive ? 'Economia' : 'Déficit'}
-                        </p>
-                        <p className={cn(
-                            "text-sm font-bold",
-                            isNetPositive ? "text-indigo-800" : "text-orange-800"
-                        )}>
-                            {Math.abs(savingsRate).toFixed(1)}% {isNetPositive ? 'poupado' : 'da receita'}
-                        </p>
+                            <DollarSign size={20} />
+                        </div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Saldo Líquido</p>
                     </div>
                 </div>
-
                 <p className={cn(
-                    "text-sm mb-1 font-medium",
-                    isNetPositive ? "text-indigo-700" : "text-orange-700"
+                    "text-2xl font-black tracking-tight tabular-nums mt-1",
+                    isNetPositive ? "text-emerald-600" : "text-rose-600"
                 )}>
-                    Saldo Líquido
+                    {isNetPositive ? '+' : '−'} {formatCurrency(Math.abs(netBalance))}
                 </p>
-                <p className={cn(
-                    "text-2xl xl:text-3xl font-black tracking-tight",
-                    isNetPositive ? "text-indigo-900" : "text-orange-900"
-                )}>
-                    {isNetPositive ? '+' : ''}{formatCurrency(netBalance)}
-                </p>
+                <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-gray-400">
+                    <span className={cn(
+                        "px-1.5 py-0.5 rounded",
+                        isNetPositive ? "text-emerald-600 bg-emerald-50" : "text-rose-600 bg-rose-50"
+                    )}>
+                        {Math.abs(savingsRate).toFixed(1)}% {isNetPositive ? 'poupado' : 'déficit'}
+                    </span>
+                    margem líquida
+                </div>
             </div>
 
             {/* Total Transações */}
-            <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border border-purple-200 transition-all hover:shadow-md">
-                <div className="flex items-center justify-between mb-3">
-                    <div className="p-3 bg-purple-500 rounded-lg shadow-purple-200 shadow-lg">
-                        <Activity className="text-white" size={24} />
-                    </div>
-                    <div className="text-right">
-                        <p className="text-xs text-purple-700 font-semibold uppercase tracking-wider">Média / Mês</p>
-                        <p className="text-sm font-bold text-purple-800">
-                            {Math.round(transactionCount / 12)} trx
-                        </p>
+            <div className="group bg-white rounded-2xl p-5 border border-gray-200/50 shadow-[0_2px_10px_rgb(0,0,0,0.02)] transition-shadow hover:shadow-md">
+                <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-500">
+                            <Activity size={20} />
+                        </div>
+                        <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Transações</p>
                     </div>
                 </div>
-
-                <p className="text-sm text-purple-700 mb-1 font-medium">Total de Transações</p>
-                <p className="text-2xl xl:text-3xl font-black text-purple-900 tracking-tight">
-                    {transactionCount.toLocaleString('pt-BR')}
+                <p className="text-2xl font-black tracking-tight text-[#1A1A2E] tabular-nums mt-1">
+                    {transactionCount.toLocaleString('pt-BR')} <span className="text-sm font-semibold text-gray-400">vols</span>
                 </p>
+                <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-gray-400">
+                    <span className="text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">
+                         {Math.round(transactionCount / 12)}
+                    </span>
+                    operações em média/mês
+                </div>
             </div>
         </div>
     );

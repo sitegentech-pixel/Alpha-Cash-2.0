@@ -21,6 +21,9 @@ export async function POST(req: NextRequest) {
             }
             userId = user.id;
         } else {
+            if (process.env.NODE_ENV === 'production') {
+                return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+            }
             // Modo de desenvolvimento: usa ou cria usuário padrão
             const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
 
@@ -33,7 +36,6 @@ export async function POST(req: NextRequest) {
                 userId = existingAccounts[0].user_id;
             } else {
                 userId = DEFAULT_USER_ID;
-                console.log('🔧 [DEV MODE] Usando usuário padrão:', userId);
             }
         }
 

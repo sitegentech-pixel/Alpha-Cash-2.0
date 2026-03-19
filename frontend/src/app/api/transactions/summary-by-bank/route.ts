@@ -35,9 +35,12 @@ export async function GET(request: NextRequest) {
         // Fetch all transactions with bank info, ordered by date
         // Note: For large datasets, this SHOULD be optimized with SQL/RPC like '/api/dashboard'
         // But for < 10k items, memory aggregation is fine for now
+        // Fetch all transactions with bank info, ordered by date
+        // Note: For large datasets, this SHOULD be optimized with SQL/RPC like '/api/dashboard'
+        // But for < 10k items, memory aggregation is fine for now
         const { data: transactions, error } = await supabase
             .from('transactions')
-            .select('id, amount, type, date, bank, account_id, is_internal_transfer, accounts(name)')
+            .select('id, amount, type, date, bank, account_id, wallet_id, is_internal_transfer, accounts(name), bank_wallets(name)')
             .order('date', { ascending: false });
 
         if (error) {
@@ -62,7 +65,11 @@ export async function GET(request: NextRequest) {
             const lower = raw.toLowerCase();
             if (lower.includes('nubank')) return 'nubank';
             if (lower.includes('picpay')) return 'picpay';
-            return 'other';
+            if (lower.includes('inter')) return 'inter';
+            if (lower.includes('pluxee')) return 'pluxee';
+            if (lower.includes('banco do brasil') || lower.includes('bb')) return 'bb';
+            if (lower.includes('caixa')) return 'caixa';
+            return 'custom';
         };
 
         // --- INTERNAL TRANSFER DETECTION LOGIC ---
@@ -92,8 +99,8 @@ export async function GET(request: NextRequest) {
 
                     // Must be opposite types (Credit vs Debit) or signs
                     // And different banks ideally (or same bank transfer out/in)
-                    const b1 = normalizeBankName(t1.bank || (t1.accounts as any)?.name || '');
-                    const b2 = normalizeBankName(t2.bank || (t2.accounts as any)?.name || '');
+                    const b1 = normalizeBankName(t1.bank || (t1.bank_wallets as any)?.name || (t1.accounts as any)?.name || '');
+                    const b2 = normalizeBankName(t2.bank || (t2.bank_wallets as any)?.name || (t2.accounts as any)?.name || '');
 
                     // Check if opposite direction
                     const t1Val = Number(t1.amount);
@@ -116,11 +123,14 @@ export async function GET(request: NextRequest) {
         });
 
         transactions?.forEach(tx => {
-            const bankRaw = tx.bank || (tx.accounts as any)?.name || 'other';
-            const bank = normalizeBankName(bankRaw);
+            const bankRaw = tx.bank_wallets ? (tx.bank_wallets as any).name : (tx.accounts ? (tx.accounts as any).name : tx.bank);
+            const bank = bankRaw ? normalizeBankName(bankRaw) : 'custom';
 
-            initBank(bank);
-            const s = summary[bank];
+            // Allow dynamic bank mapping using the actual names for custom wallets
+            const bankKey = bank === 'custom' && tx.bank_wallets ? (tx.bank_wallets as any).name : bank;
+
+            initBank(bankKey);
+            const s = summary[bankKey];
 
             // Parse amount
             let val = Number(tx.amount);
@@ -156,8 +166,11 @@ export async function GET(request: NextRequest) {
 
             if (includeInFlow) {
                 s.transactionCount++;
-                if (tx.type === 'CREDIT' || val > 0) s.credits += Math.abs(val);
-                if (tx.type === 'DEBIT' || val < 0) s.debits += Math.abs(val);
+                // ATENÇÃO: Transações internas NÃO devem entrar no cálculo de entradas/saídas
+                if (!isTransfer) {
+                    if (tx.type === 'CREDIT' || val > 0) s.credits += Math.abs(val);
+                    if (tx.type === 'DEBIT' || val < 0) s.debits += Math.abs(val);
+                }
             }
 
             // Monthly breakdown (all txs count for activity volume?) 

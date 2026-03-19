@@ -31,6 +31,8 @@ export interface GeminiResponse {
     tokensUsed: number;
     modelUsed: string;
     fromCache: boolean;
+    functionCalls?: any[];
+    candidateContent?: any;
 }
 
 export interface GeminiOptions {
@@ -39,9 +41,11 @@ export interface GeminiOptions {
     timeoutMs?: number;
     maxRetries?: number;
     jsonMode?: boolean;
+    tools?: any[];
+    systemInstruction?: string;
 }
 
-const DEFAULT_OPTIONS: Required<GeminiOptions> = {
+const DEFAULT_OPTIONS: Required<Omit<GeminiOptions, 'tools' | 'systemInstruction'>> = {
     temperature: 0.7,
     maxOutputTokens: 4096,
     timeoutMs: 15000,
@@ -67,7 +71,7 @@ export class GeminiClient {
      * Generate text with automatic model fallback + exponential backoff retry.
      * Tries each model in MODEL_CHAIN. On 404/429/RESOURCE_EXHAUSTED, falls to next model.
      */
-    async generate(prompt: string, opts?: GeminiOptions): Promise<GeminiResponse> {
+    async generate(prompt: string | any[], opts?: GeminiOptions): Promise<GeminiResponse> {
         const options = { ...DEFAULT_OPTIONS, ...opts };
         let lastError: any;
 
@@ -101,7 +105,7 @@ export class GeminiClient {
     // Internal: Retry with Exponential Backoff
     // ========================
 
-    private async callWithRetry(prompt: string, modelName: string, options: Required<GeminiOptions>): Promise<{ text: string; tokensUsed: number }> {
+    private async callWithRetry(prompt: string | any[], modelName: string, options: any): Promise<{ text: string; tokensUsed: number; functionCalls?: any[]; candidateContent?: any }> {
         const model = this.createModel(modelName, options);
 
         for (let attempt = 0; attempt < options.maxRetries; attempt++) {
@@ -130,12 +134,13 @@ export class GeminiClient {
     // Internal: Timeout wrapper
     // ========================
 
-    private async callWithTimeout(model: GenerativeModel, prompt: string, timeoutMs: number): Promise<{ text: string; tokensUsed: number }> {
+    private async callWithTimeout(model: any, prompt: string | any[], timeoutMs: number): Promise<{ text: string; tokensUsed: number; functionCalls?: any[]; candidateContent?: any }> {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
 
         try {
-            const result = await model.generateContent(prompt);
+            const requestPayload = Array.isArray(prompt) ? { contents: prompt } : prompt;
+            const result = await model.generateContent(requestPayload);
             clearTimeout(timer);
 
             const response = result.response;
@@ -148,9 +153,18 @@ export class GeminiClient {
             if (!candidate) throw new Error('Nenhuma resposta gerada pelo modelo');
             if (candidate.finishReason === 'SAFETY') throw new Error('Conteúdo bloqueado por filtro de segurança');
 
+            let text = '';
+            try {
+                text = response.text();
+            } catch (e) {
+                // Ignore empty text, it might just be a function call
+            }
+
             return {
-                text: response.text(),
-                tokensUsed: response.usageMetadata?.totalTokenCount || 0
+                text,
+                tokensUsed: response.usageMetadata?.totalTokenCount || 0,
+                functionCalls: typeof response.functionCalls === 'function' ? response.functionCalls() : response.functionCalls,
+                candidateContent: candidate.content
             };
         } catch (error: any) {
             clearTimeout(timer);
@@ -165,8 +179,8 @@ export class GeminiClient {
     // Internal: Model factory
     // ========================
 
-    private createModel(modelName: string, options: Required<GeminiOptions>): GenerativeModel {
-        return genAI.getGenerativeModel({
+    private createModel(modelName: string, options: any): GenerativeModel {
+        const config: any = {
             model: modelName,
             safetySettings: SAFETY_SETTINGS,
             generationConfig: {
@@ -174,7 +188,17 @@ export class GeminiClient {
                 maxOutputTokens: options.maxOutputTokens,
                 ...(options.jsonMode ? { responseMimeType: 'application/json' } : {})
             }
-        });
+        };
+
+        if (options.systemInstruction) {
+            config.systemInstruction = options.systemInstruction;
+        }
+
+        if (options.tools) {
+            config.tools = options.tools;
+        }
+
+        return genAI.getGenerativeModel(config);
     }
 
     // ========================

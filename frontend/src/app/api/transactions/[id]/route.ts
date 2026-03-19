@@ -17,6 +17,9 @@ export async function PATCH(
         if (body.amount !== undefined) updates.amount = body.amount;
         if (body.date !== undefined) updates.date = body.date;
         if (body.beneficiary_id !== undefined) updates.beneficiary_id = body.beneficiary_id;
+        if (body.is_ignored !== undefined) updates.is_ignored = body.is_ignored;
+        if (body.counterparty_name !== undefined) updates.counterparty_name = body.counterparty_name;
+        if (body.category !== undefined) updates.category = body.category;
 
         // category_override: set to null to revert to beneficiary default
         if (body.category_override !== undefined) {
@@ -59,13 +62,24 @@ export async function DELETE(
     const supabase = await createClient();
     const { id } = await params;
 
+    const { data: { user } } = await supabase.auth.getUser();
+    const userId = user?.id ?? process.env.DEFAULT_USER_ID ?? '';
+
     try {
-        const { error } = await supabase
+        const { error, count } = await supabase
             .from('transactions')
-            .delete()
-            .eq('id', id);
+            .delete({ count: 'exact' })
+            .eq('id', id)
+            .eq('user_id', userId);
 
         if (error) throw error;
+
+        if (count === 0) {
+            return NextResponse.json(
+                { error: 'Transação não encontrada ou sem permissão para excluir' },
+                { status: 404 }
+            );
+        }
 
         return NextResponse.json({ success: true });
     } catch (error: any) {

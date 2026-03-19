@@ -3,14 +3,18 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { BankCard } from '@/components/BankCard';
 import { DateNavigation } from '@/components/DashboardControls';
-import { ImportButton } from '@/components/ImportButton';
-import { LayoutGrid, Loader2, Sparkles } from 'lucide-react';
+import { LayoutGrid, Loader2, Sparkles, User, Plus, Calendar, Users, ListOrdered, Landmark, Target, Shield } from 'lucide-react';
 import { TransactionService, Transaction, DashboardSummary } from '@/services/transactionService';
 import AnalysisModal from '@/components/AnalysisModal';
-import { ChatPage } from '@/components/chat/ChatPage';
 import { useTransferAnalysis } from '@/hooks/useTransferAnalysis';
 import { TransferAnalysisModal } from '@/components/TransferAnalysisModal';
+import { NavbarLogo } from '@/components/AlphaCashLogo';
 import { Toaster } from 'sonner';
+import Link from 'next/link';
+import { AddTransactionModal } from '@/components/AddTransactionModal';
+import { AddWalletModal } from '@/components/AddWalletModal';
+import { DeleteWalletModal } from '@/components/DeleteWalletModal';
+import { createClient } from '@/lib/supabase/client';
 
 // New Components
 import { KPISection } from '@/components/dashboard/KPISection';
@@ -19,6 +23,12 @@ import { RevenueExpensesChart } from '@/components/dashboard/charts/RevenueExpen
 import { CategoryDistributionChart } from '@/components/dashboard/charts/CategoryDistributionChart';
 import { TransactionList } from '@/components/dashboard/TransactionList';
 import { GoalsWidget } from '@/components/goals/GoalsWidget';
+import { BankCardsContainer } from '@/components/dashboard/BankCardsContainer';
+import { SpendingAlerts } from '@/components/dashboard/alerts/SpendingAlerts';
+import { WeeklyEngagementCard } from '@/components/dashboard/WeeklyEngagementCard';
+import { ProfileInvitation } from '@/components/dashboard/ProfileInvitation';
+import { DeepDiveModal } from '@/components/DeepDiveModal';
+import { PixDonateCard } from '@/components/PixDonateCard';
 
 
 export default function DashboardPage() {
@@ -35,11 +45,25 @@ export default function DashboardPage() {
     const [analysisLoading, setAnalysisLoading] = useState(false);
     const [analysisError, setAnalysisError] = useState<string | null>(null);
 
-    // AI Chat Modal State
-    const [isAIChatOpen, setIsAIChatOpen] = useState(false);
+    // Profile Deep Dive State
+    const [isProfileDeepDiveOpen, setIsProfileDeepDiveOpen] = useState(false);
 
     // Chart State
     const [categoryType, setCategoryType] = useState<'CREDIT' | 'DEBIT'>('DEBIT');
+
+    // Manual feature modals
+    const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false);
+    const [isAddWalletOpen, setIsAddWalletOpen] = useState(false);
+    const [wallets, setWallets] = useState<{ id: string; name: string; color: string }[]>([]);
+    const [isAdmin, setIsAdmin] = useState(false);
+
+    // Delete bank state
+    const [deleteTarget, setDeleteTarget] = useState<{
+        walletId?: string;
+        name: string;
+        txCount: number;
+        isFixed: boolean;
+    } | null>(null);
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -83,6 +107,35 @@ export default function DashboardPage() {
         }
     }, [currentDate]);
 
+    const fetchWallets = useCallback(async () => {
+        const res = await fetch('/api/wallets');
+        if (res.ok) setWallets(await res.json());
+    }, []);
+
+    const handleDeleteRequest = useCallback((walletId: string | undefined, name: string, txCount: number) => {
+        const FIXED_BANKS = ['nubank', 'picpay', 'inter', 'pluxee', 'bb', 'caixa'];
+        const isFixed = FIXED_BANKS.includes(name.toLowerCase()) || !walletId;
+        setDeleteTarget({ walletId, name, txCount, isFixed });
+    }, []);
+
+    const handleDeleteConfirm = useCallback(async () => {
+        if (!deleteTarget) return;
+        const { walletId, name, isFixed } = deleteTarget;
+        let res: Response;
+        if (isFixed || !walletId) {
+            res = await fetch(`/api/banks/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        } else {
+            res = await fetch(`/api/wallets/${walletId}`, { method: 'DELETE' });
+        }
+        if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.error ?? 'Erro ao excluir banco');
+        }
+        await Promise.all([fetchData(), fetchWallets()]);
+    }, [deleteTarget, fetchData, fetchWallets]);
+
+
+
     // Transfer Analysis Hook
     const {
         isAnalyzing: isTransferAnalyzing,
@@ -103,7 +156,21 @@ export default function DashboardPage() {
 
     useEffect(() => {
         fetchData();
-    }, [fetchData]);
+        fetchWallets();
+        fetch('/api/profiles/generate-background', { method: 'POST' }).catch(() => { });
+        // Check admin role
+        (async () => {
+            const sb = createClient();
+            const { data: { session } } = await sb.auth.getSession();
+            if (!session?.user.id) return;
+            const { data } = await sb
+                .from('user_profiles')
+                .select('role')
+                .eq('user_id', session.user.id)
+                .single();
+            if (data?.role === 'admin') setIsAdmin(true);
+        })();
+    }, [fetchData, fetchWallets]);
 
     const handlePrevMonth = () => {
         setCurrentDate(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -124,10 +191,17 @@ export default function DashboardPage() {
         setAnalysisContent(null);
 
         try {
+            const supabase = createClient();
+            const { data: { session } } = await supabase.auth.getSession();
+            const token = session?.access_token;
+
             const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
             const response = await fetch(`${API_URL}/analyze`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': token ? `Bearer ${token}` : ''
+                },
                 body: JSON.stringify({
                     month: currentDate.getMonth() + 1,
                     year: currentDate.getFullYear()
@@ -166,41 +240,77 @@ export default function DashboardPage() {
     // --- Render ---
 
     return (
-        <main className="min-h-screen bg-gray-50/50 p-4 md:p-8">
-            <div className="max-w-7xl mx-auto space-y-6">
+        <main className="min-h-screen bg-[#F5F5F7] relative pb-28 lg:pb-8">
+            {/* Topbar Desktop */}
+            <div className="hidden lg:flex sticky top-0 z-50 bg-white shadow-sm border-b border-gray-100 px-[3vw] h-18 py-4 items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <NavbarLogo theme="light" className="w-[140px]" />
+                </div>
+                
+                <div className="flex items-center gap-1 bg-gray-50/50 p-1 rounded-full border border-gray-100">
+                    <Link href="/dashboard" className="px-5 py-2 text-base font-semibold rounded-full bg-[#A78BFA]/10 text-[#A78BFA] transition-all">Visão Geral</Link>
+                    <Link href="/dashboard/annual" className="px-5 py-2 text-base font-semibold rounded-full text-gray-500 hover:text-gray-900 hover:bg-white transition-all">Visão Anual</Link>
+                    <Link href="/beneficiaries" className="px-5 py-2 text-base font-semibold rounded-full text-gray-500 hover:text-gray-900 hover:bg-white transition-all">Beneficiários</Link>
+                    <Link href="/goals" className="px-5 py-2 text-base font-semibold rounded-full text-gray-500 hover:text-gray-900 hover:bg-white transition-all">Metas</Link>
+                </div>
 
-                {/* 1. Header & Navigation */}
-                <section className="flex flex-col lg:flex-row gap-6 justify-between items-end lg:items-center">
-                    <div className="w-full lg:w-auto flex-1">
-                        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden min-h-[140px] flex flex-col justify-between">
-                            <DateNavigation
-                                currentDate={currentDate}
-                                onPrevMonth={handlePrevMonth}
-                                onNextMonth={handleNextMonth}
-                                onJump={handleJumpMonth}
-                                onAnalyze={handleAnalyze}
-                            />
-                        </section>
-                    </div>
-
-                    <div className="flex gap-4 items-center">
-                        <button
-                            onClick={() => setIsAIChatOpen(true)}
-                            className="btn-ai-analyze flex items-center gap-2 px-5 py-3 rounded-xl text-white font-semibold text-sm transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0"
-                            style={{ background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}
+                <div className="flex items-center gap-4">
+                    {isAdmin && (
+                        <Link
+                            href="/admin"
+                            className="flex items-center gap-2 px-4 py-2 bg-amber-50 border border-amber-200 rounded-full text-sm font-bold text-amber-700 hover:bg-amber-100 transition-all"
+                            title="Painel Admin"
                         >
-                            <Sparkles size={18} />
-                            Analisar com IA
-                        </button>
-                        <ImportButton onSuccess={fetchData} />
+                            <Shield size={15} />
+                            Admin
+                        </Link>
+                    )}
+                    <button onClick={() => setIsAddTransactionOpen(true)} className="flex items-center gap-2 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-6 py-2.5 rounded-full font-bold shadow-[0_4px_14px_rgba(139,92,246,0.3)] transition-all hover:scale-105 active:scale-95 text-sm tracking-tight">
+                        <Plus size={18} /> Lançamento
+                    </button>
+                    <Link href="/chat" className="flex items-center justify-center w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-all" title="Chat com IA">
+                        <Sparkles size={18} />
+                    </Link>
+                    <Link href="/profile" className="flex items-center justify-center w-10 h-10 bg-gray-100 rounded-full text-gray-600 hover:bg-gray-200 transition-all" title="Meu Perfil">
+                        <User size={18} />
+                    </Link>
+                </div>
+            </div>
+
+            {/* Topbar Mobile */}
+            <div className="lg:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md shadow-sm border-b border-gray-100">
+                <div className="px-4 py-3 flex items-center justify-between">
+                    <NavbarLogo theme="light" className="w-[100px]" />
+                    <div className="flex items-center gap-2">
+                        <Link href="/dashboard/annual" className="px-3 py-1.5 text-xs font-semibold rounded-full text-indigo-500 bg-indigo-50/50 hover:bg-indigo-50 transition-all border border-indigo-100/50">Visão Anual</Link>
+                        <Link href="/chat" className="flex items-center space-x-1 justify-center rounded-full bg-[#8B5CF6]/10 text-[#8B5CF6] active:scale-95 transition-transform px-3 py-1.5" title="Chat com IA">
+                            <Sparkles size={16} />
+                        </Link>
                     </div>
-                </section>
+                </div>
+            </div>
+
+            <div className="w-full px-4 lg:px-[3vw] mx-auto space-y-8 mt-6 lg:mt-8">
+
+                {/* 1. Date Navigation */}
+                <div className="flex justify-center mb-6">
+                    <DateNavigation
+                        currentDate={currentDate}
+                        onPrevMonth={handlePrevMonth}
+                        onNextMonth={handleNextMonth}
+                        onJump={handleJumpMonth}
+                        onAnalyze={handleAnalyze}
+                    />
+                </div>
 
                 {error && (
                     <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-3xl text-sm animate-in fade-in slide-in-from-top-2">
                         {error}
                     </div>
                 )}
+
+                {/* 1.5 Weekly Engagement */}
+                <WeeklyEngagementCard />
 
                 {/* 2. KPI Section */}
                 <KPISection
@@ -211,8 +321,17 @@ export default function DashboardPage() {
                     loading={loading}
                 />
 
-                {/* 3. Bank Cards (Grid) */}
+                {/* 2.5 Alerts Section */}
                 <section>
+                    <div className="flex items-center gap-2 text-gray-400 mb-3 px-2">
+                        <Sparkles size={16} />
+                        <span className="text-xs font-bold uppercase tracking-widest">Alertas Inteligentes</span>
+                    </div>
+                    <SpendingAlerts />
+                </section>
+
+                {/* 3. Bank Cards (Grid com DnD via Context Component) */}
+                <section className="animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: '400ms' }}>
                     <div className="flex justify-between items-end mb-3 px-2">
                         <div className="flex items-center gap-2 text-gray-400">
                             <LayoutGrid size={16} />
@@ -243,73 +362,43 @@ export default function DashboardPage() {
                         </button>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {loading && !bankSummaries ? (
-                            Array.from({ length: 2 }).map((_, i) => (
-                                <div key={i} className="h-52 bg-gray-100 animate-pulse rounded-3xl" />
-                            ))
-                        ) : (
-                            bankSummaries && Object.entries(bankSummaries).map(([bankName, summary]) => {
-                                if (bankName !== 'nubank' && bankName !== 'picpay') return null;
-                                return (
-                                    <BankCard
-                                        key={bankName}
-                                        bankType={bankName as 'nubank' | 'picpay'}
-                                        accountName={bankName === 'nubank' ? 'Nubank' : 'PicPay'}
-                                        summary={summary as any}
-                                    />
-                                );
-                            })
-                        )}
-
-                        {/* Empty State / Add Card Placeholder */}
-                        <div className="h-52 flex flex-col items-center justify-center bg-gray-50/50 rounded-3xl border-2 border-dashed border-gray-200 hover:border-indigo-200 hover:bg-indigo-50/10 transition-colors group cursor-pointer">
-                            <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-sm mb-3 group-hover:scale-110 transition-transform">
-                                <span className="text-2xl text-gray-300 group-hover:text-indigo-400">+</span>
-                            </div>
-                            <span className="text-sm font-medium text-gray-400 group-hover:text-indigo-500">Adicionar Banco</span>
-                        </div>
-                    </div>
+                    <BankCardsContainer
+                        bankSummaries={bankSummaries}
+                        wallets={wallets}
+                        onDeleteRequest={handleDeleteRequest}
+                        loading={loading}
+                        onAddWallet={() => setIsAddWalletOpen(true)}
+                        onImport={fetchData}
+                    />
                 </section>
 
-                {/* 4. Charts Grid (Main Content) */}
+                {/* 4. Charts Semi-Grid */}
                 <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 h-auto">
-                    {/* Row 1: Balance Evolution (Full Width on Mobile, 8 cols on Desktop) */}
-                    <div className="lg:col-span-8 h-[400px]">
+                    {/* Row 1: Balance Evolution (7 cols) & Category (5 cols) */}
+                    <div className="lg:col-span-7 h-[400px]">
                         <BalanceEvolutionChart
                             data={dailyEvolutionData}
                             initialBalance={summary?.previousBalance || 0}
                         />
                     </div>
 
-                    {/* Row 1.2: Category Distribution and Goals Widget */}
-                    <div className="lg:col-span-4 flex flex-col gap-6">
-                        <div className="h-[400px]">
-                            <CategoryDistributionChart
-                                data={categoryDistributionData}
-                                type={categoryType}
-                                onTypeChange={setCategoryType}
-                            />
-                        </div>
-                        <div className="flex-1 min-h-[400px]">
-                            <GoalsWidget />
-                        </div>
+                    <div className="lg:col-span-5 h-[400px]">
+                        <CategoryDistributionChart
+                            data={categoryDistributionData}
+                            type={categoryType}
+                            onTypeChange={setCategoryType}
+                            onAddRequest={() => setIsAddTransactionOpen(true)}
+                        />
                     </div>
 
-
-                    {/* Row 2: Revenue vs Expenses (Full Width) */}
-                    {/* <div className="lg:col-span-12 h-[350px]">
-                        <RevenueExpensesChart 
-                            data={dailyEvolutionData} // It uses the same daily breakdown
-                            totalRevenue={summary?.totalCredits || 0}
-                            totalExpenses={summary?.totalDebits || 0}
-                        />
-                    </div> */}
-                </section>
-
-                {/* 5. Transaction List (Full Width) */}
-                <section className="h-[600px]">
-                    <TransactionList transactions={transactions} onSuccess={fetchData} />
+                    {/* Row 2: Goals (4 cols) & Transactions (8 cols) */}
+                    <div className="lg:col-span-4 min-h-[400px]">
+                        <GoalsWidget />
+                    </div>
+                    
+                    <div className="lg:col-span-8 h-[600px] w-full">
+                        <TransactionList transactions={transactions} onSuccess={fetchData} />
+                    </div>
                 </section>
 
                 {/* Modals */}
@@ -332,11 +421,76 @@ export default function DashboardPage() {
                     onSelectAll={selectAll}
                     onDeselectAll={deselectAll}
                 />
-                <ChatPage
-                    isOpen={isAIChatOpen}
-                    onClose={() => setIsAIChatOpen(false)}
+
+                <ProfileInvitation onAccept={() => setIsProfileDeepDiveOpen(true)} />
+
+                <DeepDiveModal
+                    isOpen={isProfileDeepDiveOpen}
+                    onClose={() => setIsProfileDeepDiveOpen(false)}
                 />
+
+                {/* Manual Features Modals */}
+                <AddTransactionModal
+                    isOpen={isAddTransactionOpen}
+                    onClose={() => setIsAddTransactionOpen(false)}
+                    onSuccess={() => { fetchData(); fetchWallets(); }}
+                />
+                <AddWalletModal
+                    isOpen={isAddWalletOpen}
+                    onClose={() => setIsAddWalletOpen(false)}
+                    onSuccess={() => { fetchWallets(); fetchData(); }}
+                />
+                <DeleteWalletModal
+                    isOpen={!!deleteTarget}
+                    onClose={() => setDeleteTarget(null)}
+                    onConfirm={handleDeleteConfirm}
+                    walletName={deleteTarget?.name ?? ''}
+                    transactionCount={deleteTarget?.txCount}
+                />
+
                 <Toaster richColors position="top-center" closeButton />
+
+                {/* PIX Donate — mobile only, acima do BottomNav */}
+                <div className="lg:hidden px-4 pb-2 mb-20">
+                    <PixDonateCard variant="inline" />
+                </div>
+
+                {/* Mobile Bottom Navigation */}
+                <div className="lg:hidden fixed bottom-0 left-0 w-full bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50 rounded-t-3xl border-t border-gray-100 px-6 py-2 pb-safe-area">
+                    <div className="flex justify-between items-center relative">
+                        <Link href="/dashboard" className="flex flex-col items-center p-2 text-[#A78BFA]">
+                            <LayoutGrid size={24} />
+                            <span className="text-[10px] font-bold mt-1">Início</span>
+                        </Link>
+                        <Link href="/goals" className="flex flex-col items-center p-2 text-gray-400 hover:text-[#8B5CF6] transition-colors">
+                            <Target size={24} />
+                            <span className="text-[10px] font-bold mt-1">Metas</span>
+                        </Link>
+                        
+                        {/* FAB Button */}
+                        <div className="relative -top-6">
+                            <button onClick={() => setIsAddTransactionOpen(true)} className="flex items-center justify-center w-14 h-14 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white rounded-full shadow-[0_8px_16px_rgba(139,92,246,0.3)] hover:scale-105 active:scale-95 transition-all" title="Lançamento">
+                                <Plus size={28} />
+                            </button>
+                        </div>
+                        
+                        <Link href="/beneficiaries" className="flex flex-col items-center p-2 text-gray-400 hover:text-[#8B5CF6] transition-colors">
+                            <Users size={24} />
+                            <span className="text-[10px] font-bold mt-1">Benefic.</span>
+                        </Link>
+                        <Link href="/profile" className="flex flex-col items-center p-2 text-gray-400 hover:text-gray-600 transition-colors">
+                            <User size={24} />
+                            <span className="text-[10px] font-bold mt-1">Perfil</span>
+                        </Link>
+                        {isAdmin && (
+                            <Link href="/admin" className="flex flex-col items-center p-2 text-amber-500">
+                                <Shield size={24} />
+                                <span className="text-[10px] font-bold mt-1">Admin</span>
+                            </Link>
+                        )}
+                    </div>
+                </div>
+
             </div>
         </main>
     );

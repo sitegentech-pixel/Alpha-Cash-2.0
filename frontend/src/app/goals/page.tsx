@@ -1,267 +1,232 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
-import { Plus, LayoutGrid, List, Sparkles, TrendingUp, Filter, AlertCircle, Loader2, Target, ArrowLeft } from 'lucide-react';
-import { GoalCard } from '@/components/goals/GoalCard';
-import { NewGoalModal } from '@/components/goals/NewGoalModal';
-import { ContributeModal } from '@/components/goals/ContributeModal';
-import { Toaster, toast } from 'sonner';
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { 
+  Plus, 
+  ArrowLeft, 
+  Target, 
+  TrendingUp, 
+  LayoutGrid, 
+  List,
+  Search,
+  Filter
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/lib/hooks/use-auth";
+import { goalsApi, Goal } from "@/lib/api-logic/goals-service";
+import NewGoalModal from "@/components/goals/NewGoalModal";
+import GoalCard from "@/components/goals/GoalCard";
+import { toast } from "sonner";
 
 export default function GoalsPage() {
-    const [goals, setGoals] = useState<any[]>([]);
-    const [analysis, setAnalysis] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
-    const [filter, setFilter] = useState('active');
-    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const router = useRouter();
+  const { user, token, loading: authLoading } = useAuth();
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [filter, setFilter] = useState<"active" | "completed" | "paused">("active");
+  const [searchQuery, setSearchQuery] = useState("");
 
-    // Modals
-    const [showNewGoal, setShowNewGoal] = useState(false);
-    const [selectedGoal, setSelectedGoal] = useState<any>(null);
-    const [showContribute, setShowContribute] = useState(false);
+  const fetchGoals = async () => {
+    if (!user || !token) return;
+    try {
+      setLoading(true);
+      const data = await goalsApi.getGoals(user.id, token);
+      setGoals(data);
+    } catch (error) {
+      console.error("Erro ao buscar metas:", error);
+      toast.error("Não foi possível carregar suas metas.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const fetchGoals = useCallback(async () => {
-        setLoading(true);
-        try {
-            const response = await fetch(`/api/goals?status=${filter}`);
-            if (!response.ok) throw new Error('Erro ao buscar metas');
-            const data = await response.json();
-            setGoals(data.goals || []);
-        } catch (error) {
-            toast.error('Não foi possível carregar as metas');
-        } finally {
-            setLoading(false);
-        }
-    }, [filter]);
+  useEffect(() => {
+    if (user && token) {
+      fetchGoals();
+    }
+  }, [user, token]);
 
-    const fetchAnalysis = useCallback(async () => {
-        try {
-            const response = await fetch('/api/goals/analyze');
-            if (response.ok) {
-                const data = await response.json();
-                setAnalysis(data);
-            }
-        } catch (error) {
-            console.error('Erro na análise IA:', error);
-        }
-    }, []);
+  const filteredGoals = goals.filter((goal) => {
+    const matchesFilter = 
+      filter === "active" ? goal.status === "active" :
+      filter === "completed" ? goal.status === "completed" :
+      goal.status === "paused";
+    
+    const matchesSearch = goal.title.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    return matchesFilter && matchesSearch;
+  });
 
-    useEffect(() => {
-        fetchGoals();
-        fetchAnalysis();
-    }, [fetchGoals, fetchAnalysis]);
+  const totalTarget = goals.reduce((acc, goal) => acc + goal.target_amount, 0);
+  const totalSaved = goals.reduce((acc, goal) => acc + goal.current_amount, 0);
+  const overallProgress = totalTarget > 0 ? (totalSaved / totalTarget) * 100 : 0;
 
-    const handleDeleteGoal = async (id: string) => {
-        if (!confirm('Tem certeza que deseja excluir esta meta?')) return;
-        try {
-            const response = await fetch(`/api/goals/${id}`, { method: 'DELETE' });
-            if (!response.ok) throw new Error('Erro ao deletar');
-            toast.success('Meta removida');
-            fetchGoals();
-        } catch (error) {
-            toast.error('Erro ao deletar meta');
-        }
-    };
-
-    const handleContribute = (goal: any) => {
-        setSelectedGoal(goal);
-        setShowContribute(true);
-    };
-
-    const handleStatusChange = async (id: string, status: string) => {
-        try {
-            const response = await fetch(`/api/goals/${id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ status })
-            });
-            if (!response.ok) throw new Error('Erro ao atualizar status');
-            toast.success(`Meta ${status === 'paused' ? 'pausada' : 'retomada'}`);
-            fetchGoals();
-        } catch (error) {
-            toast.error('Erro ao atualizar meta');
-        }
-    };
-
-    const totalTarget = goals.reduce((sum, g) => sum + g.target_amount, 0);
-    const totalSaved = goals.reduce((sum, g) => sum + g.current_amount, 0);
-    const overallProgress = totalTarget > 0 ? (totalSaved / totalTarget) * 100 : 0;
-
-    return (
-        <main className="min-h-screen bg-[#F8FAFC] pb-20">
-            {/* Header Section */}
-            <div className="bg-white border-b border-slate-200 sticky top-0 z-30">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                            <Link
-                                href="/dashboard"
-                                className="p-2 hover:bg-slate-100 rounded-xl transition-colors text-slate-500 hover:text-slate-900"
-                                title="Voltar para Dashboard"
-                            >
-                                <ArrowLeft size={24} />
-                            </Link>
-                            <div>
-                                <h1 className="text-3xl font-black text-slate-900 tracking-tight">Metas Financeiras</h1>
-                                <p className="text-slate-500 font-medium">Transforme seus sonhos em planos executáveis</p>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => setShowNewGoal(true)}
-                                className="flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-2xl font-bold hover:bg-slate-800 transition-all shadow-lg shadow-slate-200 active:scale-95"
-                            >
-                                <Plus size={20} /> Nova Meta
-                            </button>
-                        </div>
-                    </div>
-                </div>
+  return (
+    <div className="min-h-screen bg-[#F5F5F7] pb-20">
+      {/* Topbar */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={() => router.back()}
+              className="p-2 bg-white rounded-full shadow-sm text-gray-400 hover:text-[#8B5CF6] transition-all"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-2xl font-bold text-[#1A1A2E]">Metas Financeiras</h1>
+              <p className="text-xs text-gray-400">Transforme seus sonhos em planos executáveis</p>
             </div>
+          </div>
 
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center justify-center gap-2 bg-[#8B5CF6] text-white rounded-full px-6 py-2.5 font-medium shadow-[0_4px_14px_rgba(139,92,246,0.3)] hover:bg-[#7C3AED] transition-all text-sm md:text-base"
+          >
+            <Plus className="w-5 h-5" />
+            <span className="hidden sm:inline">Nova Meta</span>
+          </button>
+        </div>
 
-                {/* Top Summary Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="bg-white p-6 rounded-[24px] border border-slate-100 shadow-sm overflow-hidden relative group">
-                        <div className="flex justify-between items-center mb-4">
-                            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-xl">
-                                <Target size={24} />
-                            </div>
-                            <span className="text-2xl font-black text-slate-900">{overallProgress.toFixed(1)}%</span>
-                        </div>
-                        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Progresso Geral</h3>
-                        <p className="text-xl font-bold text-slate-900 mt-1">Conquistado</p>
-                        <div className="mt-4 h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${overallProgress}%` }} />
-                        </div>
-                    </div>
-
-                    <div className="bg-white p-6 rounded-[24px] border border-slate-100 shadow-sm">
-                        <div className="p-3 bg-green-50 text-green-600 rounded-xl w-fit mb-4">
-                            <TrendingUp size={24} />
-                        </div>
-                        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Total Acumulado</h3>
-                        <p className="text-3xl font-black text-slate-900 mt-1">
-                            {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalSaved)}
-                        </p>
-                    </div>
-
-                    <div className="bg-indigo-600 p-6 rounded-[24px] shadow-xl text-white relative overflow-hidden group">
-                        <Sparkles className="absolute -right-4 -top-4 text-indigo-400 opacity-30 rotate-12 group-hover:scale-150 transition-transform duration-700" size={120} />
-                        <div className="relative z-10">
-                            <div className="p-2 bg-indigo-500 rounded-lg w-fit mb-4">
-                                <Sparkles size={20} />
-                            </div>
-                            <h3 className="text-sm font-bold text-indigo-100 uppercase tracking-wider">Análise do Oráculo</h3>
-                            <p className="text-sm font-medium mt-2 leading-relaxed opacity-90">
-                                {analysis?.monthlySurplus > 0
-                                    ? `Seu fôlego mensal é de R$ ${analysis.monthlySurplus.toFixed(2)}. Com este ritmo, você pode acelerar algumas metas.`
-                                    : "Seu orçamento atual está apertado. Priorize metas essenciais ou de menor valor primeiro."}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Controls & Filters */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
-                    <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-xl">
-                        {['active', 'completed', 'paused'].map((s) => (
-                            <button
-                                key={s}
-                                onClick={() => setFilter(s)}
-                                className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${filter === s
-                                    ? 'bg-white text-slate-900 shadow-sm'
-                                    : 'text-slate-400 hover:text-slate-600'
-                                    }`}
-                            >
-                                {s === 'active' ? 'Ativas' : s === 'completed' ? 'Concluídas' : 'Pausadas'}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <button
-                            onClick={() => setViewMode('grid')}
-                            className={`p-2 rounded-lg ${viewMode === 'grid' ? 'bg-slate-100 text-slate-900' : 'text-slate-400'}`}
-                        >
-                            <LayoutGrid size={20} />
-                        </button>
-                        <button
-                            onClick={() => setViewMode('list')}
-                            className={`p-2 rounded-lg ${viewMode === 'list' ? 'bg-slate-100 text-slate-900' : 'text-slate-400'}`}
-                        >
-                            <List size={20} />
-                        </button>
-                    </div>
-                </div>
-
-                {/* AI Insight Bar */}
-                {analysis?.analyses?.some((a: any) => a.status === 'at_risk') && (
-                    <div className="bg-amber-50 border border-amber-100 p-4 rounded-2xl flex items-center gap-4 text-amber-800 animate-pulse">
-                        <AlertCircle className="text-amber-500 shrink-0" size={24} />
-                        <div className="text-sm">
-                            <span className="font-bold">Atenção Necessária:</span> {analysis.analyses.find((a: any) => a.status === 'at_risk').recommendation}
-                        </div>
-                    </div>
-                )}
-
-                {/* Goals Grid */}
-                {loading ? (
-                    <div className="flex flex-col items-center justify-center py-20 gap-4">
-                        <Loader2 className="animate-spin text-indigo-500" size={40} />
-                        <p className="text-slate-400 font-medium">Sincronizando seus sonhos...</p>
-                    </div>
-                ) : goals.length > 0 ? (
-                    <div className={viewMode === 'grid'
-                        ? "grid grid-cols-1 md:grid-cols-2 gap-6"
-                        : "flex flex-col gap-4"
-                    }>
-                        {goals.map((goal) => (
-                            <GoalCard
-                                key={goal.id}
-                                goal={goal}
-                                onUpdate={fetchGoals}
-                                onDelete={handleDeleteGoal}
-                                onContribute={handleContribute}
-                                onStatusChange={handleStatusChange}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="flex flex-col items-center justify-center py-32 bg-white rounded-[32px] border-2 border-dashed border-slate-200">
-                        <div className="w-20 h-20 bg-slate-50 rounded-3xl flex items-center justify-center text-3xl mb-6">🎯</div>
-                        <h3 className="text-xl font-bold text-slate-900">Nenhuma meta {filter === 'active' ? 'ativa' : filter}</h3>
-                        <p className="text-slate-500 mt-2 max-w-xs text-center">
-                            Você ainda não tem metas {filter}. Que tal começar planejando seu próximo grande objetivo?
-                        </p>
-                        <button
-                            onClick={() => setShowNewGoal(true)}
-                            className="mt-8 px-8 py-3 bg-indigo-600 text-white rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100"
-                        >
-                            Criar Primeira Meta
-                        </button>
-                    </div>
-                )}
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-2xl shadow-sm p-6 hover:shadow-md transition-all duration-300"
+          >
+            <div className="flex items-center gap-4 mb-4">
+              <div className="p-3 bg-[#EDE9FE] rounded-xl text-[#8B5CF6]">
+                <Target className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Progresso Geral</p>
+                <p className="text-2xl font-bold text-[#1A1A2E]">{overallProgress.toFixed(1)}%</p>
+              </div>
             </div>
+            <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${overallProgress}%` }}
+                className="h-full bg-gradient-to-r from-[#8B5CF6] to-[#A78BFA]"
+              />
+            </div>
+          </motion.div>
 
-            {/* Modals */}
-            {showNewGoal && (
-                <NewGoalModal
-                    onClose={() => setShowNewGoal(false)}
-                    onSuccess={() => { setShowNewGoal(false); fetchGoals(); fetchAnalysis(); }}
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="bg-white rounded-2xl shadow-sm p-6 hover:shadow-md transition-all duration-300"
+          >
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-[#D1FAE5] rounded-xl text-[#10B981]">
+                <TrendingUp className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Acumulado</p>
+                <p className="text-2xl font-bold text-[#10B981]">
+                  {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(totalSaved)}
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Filters & View Toggle */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-12 bg-white rounded-2xl shadow-sm p-3">
+          <div className="flex items-center gap-1 p-1 bg-gray-50 rounded-full">
+            {(['active', 'completed', 'paused'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setFilter(t)}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${
+                  filter === t 
+                    ? "bg-[#8B5CF6] text-white shadow-sm" 
+                    : "text-gray-400 hover:text-[#8B5CF6] hover:bg-[#EDE9FE]"
+                }`}
+              >
+                {t === 'active' ? 'Ativas' : t === 'completed' ? 'Concluídas' : 'Pausadas'}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input 
+                type="text"
+                placeholder="Buscar meta..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 pr-4 py-2 bg-gray-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-[#8B5CF6]/10 w-48 sm:w-64"
+              />
+            </div>
+            <div className="flex items-center gap-1 bg-gray-50 p-1 rounded-xl">
+              <button 
+                onClick={() => setViewMode("grid")}
+                className={`p-1.5 rounded-lg transition-all ${viewMode === "grid" ? "bg-white text-[#8B5CF6] shadow-sm" : "text-gray-400 hover:text-gray-600"}`}
+              >
+                <LayoutGrid className="w-5 h-5" />
+              </button>
+              <button 
+                onClick={() => setViewMode("list")}
+                className={`p-1.5 rounded-lg transition-all ${viewMode === "list" ? "bg-white text-[#8B5CF6] shadow-sm" : "text-gray-400 hover:text-gray-600"}`}
+              >
+                <List className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Goals Grid */}
+        <div className={`mt-8 ${viewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" : "space-y-4"}`}>
+          {loading || authLoading ? (
+            Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="bg-white rounded-2xl h-64 animate-pulse shadow-sm" />
+            ))
+          ) : filteredGoals.length > 0 ? (
+            <AnimatePresence mode="popLayout">
+              {filteredGoals.map((goal) => (
+                <GoalCard 
+                  key={goal.id} 
+                  goal={goal} 
+                  onUpdate={fetchGoals}
+                  viewMode={viewMode}
+                  token={token}
                 />
-            )}
+              ))}
+            </AnimatePresence>
+          ) : (
+            <div className="col-span-full py-20 flex flex-col items-center text-center">
+              <div className="p-6 bg-[#EDE9FE] rounded-[2.5rem] text-[#8B5CF6] mb-6">
+                <Target className="w-12 h-12" />
+              </div>
+              <h3 className="text-xl font-bold text-[#1A1A2E]">Nenhuma meta encontrada</h3>
+              <p className="text-gray-400 max-w-xs mt-2">
+                {searchQuery ? "Nenhuma meta corresponde à sua busca." : "Defina objetivos financeiros e acompanhe seu progresso de forma inteligente."}
+              </p>
+              {!searchQuery && (
+                <button
+                  onClick={() => setIsModalOpen(true)}
+                  className="mt-8 bg-[#8B5CF6] text-white rounded-full px-8 py-3 font-medium shadow-[0_4px_14px_rgba(139,92,246,0.3)] hover:bg-[#7C3AED] transition-all"
+                >
+                  Criar minha primeira meta
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
 
-            {showContribute && selectedGoal && (
-                <ContributeModal
-                    goal={selectedGoal}
-                    onClose={() => setShowContribute(false)}
-                    onSuccess={() => { setShowContribute(false); fetchGoals(); fetchAnalysis(); }}
-                />
-            )}
-
-            <Toaster richColors position="bottom-right" />
-        </main>
-    );
+      <NewGoalModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        onSuccess={fetchGoals}
+      />
+    </div>
+  );
 }

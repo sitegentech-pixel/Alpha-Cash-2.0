@@ -1,42 +1,69 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getSessionToken } from '@/lib/supabase/get-session-token';
+import { supabaseAdmin } from '@/lib/api-logic/supabase-service';
 
 export async function GET(req: NextRequest) {
     try {
-        const supabase = await createClient();
-        const { data: { session } } = await supabase.auth.getSession();
+        const auth = await getSessionToken();
+        if (!auth) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
-        let userId: string;
-        let token: string | undefined;
+        const url = new URL(req.url);
+        const targetId = url.searchParams.get('id') || undefined;
+        const userId = auth.userId;
 
-        if (session) {
-            userId = session.user.id;
-            token = session.access_token;
-        } else {
-            console.warn('[AI API /latest] No session found, using fallback user ID');
-            const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
-            const { data: existingAccounts } = await supabase.from('accounts').select('user_id').limit(1);
-            userId = existingAccounts && existingAccounts.length > 0 ? existingAccounts[0].user_id : DEFAULT_USER_ID;
-            token = '';
+        let query = supabaseAdmin
+            .from('ai_conversations')
+            .select('*')
+            .eq('user_id', userId);
+
+        if (targetId) {
+            query = query.eq('conversation_id', targetId);
         }
 
-        const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
+        const { data: conversations, error } = await query
+            .order('created_at', { ascending: true })
+            .limit(50);
 
-        const headers: Record<string, string> = {
-            'Content-Type': 'application/json',
-            'x-user-id': userId
-        };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        if (error) throw error;
 
-        const response = await fetch(`${BACKEND_URL}/ai/conversations/latest`, {
-            method: 'GET',
-            headers
+        if (!conversations || conversations.length === 0) {
+            return NextResponse.json({ messages: [], conversationId: targetId || null });
+        }
+
+        const latestConversationId = targetId || conversations[conversations.length - 1].conversation_id;
+        const threadMessages = conversations.filter(c => c.conversation_id === latestConversationId);
+
+        const messages = threadMessages.flatMap(conv => [
+            {
+                id: `${conv.id}-user`,
+                role: 'user',
+                content: conv.user_message,
+                timestamp: conv.created_at,
+                analysisType: conv.scope,
+                personality: conv.personality
+            },
+            {
+                id: `${conv.id}-ai`,
+                role: 'assistant',
+                content: conv.ai_response,
+                timestamp: conv.created_at,
+                cached: false,
+                entryId: conv.id,
+                tokensUsed: conv.tokens_used,
+                personality: conv.personality,
+                needsContext: conv.needs_context,
+                contextType: conv.context_type,
+                contextData: conv.context_data
+            }
+        ]);
+
+        return NextResponse.json({
+            messages: messages.filter(m => m.content),
+            conversationId: latestConversationId,
+            personality: threadMessages[0]?.personality || 'professor'
         });
-
-        const data = await response.json();
-        return NextResponse.json(data, { status: response.status });
     } catch (error: any) {
-        console.error('API Error in /api/ai/conversations/latest:', error);
-        return NextResponse.json({ error: 'Failed to proxy request', details: error.message }, { status: 500 });
+        console.error('Error loading latest conversation:', error);
+        return NextResponse.json({ error: 'Failed to load conversation', details: error.message }, { status: 500 });
     }
 }

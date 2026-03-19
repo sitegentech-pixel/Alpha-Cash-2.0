@@ -124,33 +124,59 @@ export function BeneficiaryDetailPanel({
             />
 
             {/* Panel */}
-            <div className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white border-l border-gray-100 shadow-2xl z-50 overflow-hidden flex flex-col animate-in">
+            <div className="fixed right-0 bottom-0 lg:top-0 h-[90vh] lg:h-full w-full max-w-lg bg-white border-t lg:border-t-0 lg:border-l border-gray-100 shadow-2xl z-50 overflow-hidden flex flex-col animate-in slide-in-from-bottom lg:slide-in-from-right rounded-t-[2.5rem] lg:rounded-none">
+                {/* Drag Handle (Mobile only) */}
+                <div className="w-12 h-1.5 bg-gray-100 rounded-full mx-auto mt-3 mb-1 lg:hidden" />
+
                 {/* Header */}
-                <div className="flex items-center justify-between p-5 border-b border-gray-50">
-                    <div>
-                        <h2 className="text-lg font-bold text-gray-900">
-                            {beneficiary.display_name || beneficiary.name}
-                        </h2>
-                        <p className="text-xs text-gray-400 font-medium">
-                            {beneficiary.total_transactions} transações · {formatCurrency(beneficiary.total_amount)}
-                        </p>
+                <div className="flex items-start justify-between p-6 lg:p-8">
+                    <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                             <h2 className="text-xl lg:text-2xl font-black text-[#1A1A2E] truncate">
+                                {beneficiary.display_name || beneficiary.name}
+                            </h2>
+                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#EDE9FE] text-[#8B5CF6] text-[10px] font-bold uppercase tracking-wider">
+                                {beneficiary.type}
+                            </span>
+                        </div>
+                        
+                        {beneficiary.display_name && beneficiary.display_name !== beneficiary.name && (
+                            <p className="text-xs text-gray-400 font-medium mb-3">
+                                Original: <span className="text-gray-500 italic">{beneficiary.name}</span>
+                            </p>
+                        )}
+
+                        <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50 rounded-full">
+                                <span className="text-xs font-bold text-[#1A1A2E]">{beneficiary.total_transactions}</span>
+                                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-tight">Transações</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 px-3 py-1 bg-[#F0FDF4] rounded-full">
+                                <span className="text-xs font-bold text-[#10B981]">{formatCurrency(beneficiary.total_amount)}</span>
+                                <span className="text-[10px] text-[#10B981]/60 font-bold uppercase tracking-tight">Total</span>
+                            </div>
+                        </div>
                     </div>
+
                     <button
                         onClick={onClose}
-                        className="p-2 hover:bg-gray-50 rounded-xl transition-colors text-gray-400"
+                        className="p-3 hover:bg-gray-50 rounded-2xl transition-all text-gray-400 hover:text-gray-600 active:scale-90"
                     >
-                        <X size={20} />
+                        <X size={24} />
                     </button>
                 </div>
 
                 {/* Bulk Actions */}
-                <div className="px-5 py-4 bg-indigo-50/50 border-b border-indigo-100/50">
-                    <div className="flex flex-col gap-3">
+                <div className="px-6 pb-6 lg:px-8 lg:pb-8">
+                    <div className="p-5 lg:p-6 bg-gray-50 rounded-[2rem] border border-gray-100 flex flex-col gap-4">
                         <div className="flex items-center justify-between">
-                            <div>
-                                <h3 className="text-[10px] font-bold text-indigo-900 uppercase tracking-wider">Ações em Massa</h3>
-                                <p className="text-[10px] text-indigo-600/70 font-medium">Aplicar configurações a todo o histórico</p>
+                            <div className="flex items-center gap-2">
+                                <div className="p-1.5 bg-[#8B5CF6] rounded-lg text-white">
+                                    <ArrowRightLeft size={14} />
+                                </div>
+                                <h3 className="text-xs font-bold text-[#1A1A2E] uppercase tracking-wider">Movimentações em Lote</h3>
                             </div>
+                            <p className="text-[10px] text-gray-400 font-bold uppercase">Ajuste Inteligente</p>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -163,11 +189,11 @@ export function BeneficiaryDetailPanel({
                                     }}
                                     onFocus={() => setShowBulkDropdown(true)}
                                     onBlur={() => setTimeout(() => setShowBulkDropdown(false), 200)}
-                                    className="w-full px-3 py-2 rounded-xl bg-white border border-indigo-100 text-xs font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-                                    placeholder="Motivo..."
+                                    className="w-full px-4 py-3 rounded-2xl bg-white border border-gray-100 text-sm font-semibold text-[#1A1A2E] placeholder:text-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A78BFA] transition-all"
+                                    placeholder="Definir novo motivo..."
                                 />
                                 {showBulkDropdown && (
-                                    <div className="absolute top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-indigo-100 rounded-xl shadow-xl z-[100] p-1">
+                                    <div className="absolute top-full left-0 right-0 mt-2 max-h-60 overflow-y-auto bg-white border border-gray-100 rounded-2xl shadow-2xl z-[100] p-1.5 animate-in fade-in zoom-in-95">
                                         {filteredCategories.length > 0 ? (
                                             filteredCategories.map(c => (
                                                 <button
@@ -178,15 +204,15 @@ export function BeneficiaryDetailPanel({
                                                         setBulkCategory(c.name);
                                                         setShowBulkDropdown(false);
                                                     }}
-                                                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-indigo-50 rounded-lg transition-colors"
+                                                    className="w-full flex items-center gap-3 px-3 py-2.5 text-left text-xs font-semibold text-gray-700 hover:bg-[#EDE9FE] hover:text-[#8B5CF6] rounded-xl transition-all"
                                                 >
-                                                    <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                                                    <span className="w-2.5 h-2.5 rounded-full shrink-0 shadow-sm" style={{ backgroundColor: c.color }} />
                                                     {c.name}
                                                 </button>
                                             ))
                                         ) : (
-                                            <div className="px-3 py-2 text-[10px] text-gray-400 font-medium italic text-center">
-                                                Novo: "{bulkCategory}"
+                                            <div className="px-3 py-4 text-[10px] text-gray-400 font-bold uppercase tracking-tighter text-center">
+                                                Novo motivo: <span className="text-[#8B5CF6]">"{bulkCategory}"</span>
                                             </div>
                                         )}
                                     </div>
@@ -196,7 +222,7 @@ export function BeneficiaryDetailPanel({
                             <button
                                 onClick={async () => {
                                     const confirmed = window.confirm(
-                                        `Isso irá DEFINIR "${bulkCategory}" como categoria padrão e SOBRESCREVER todos os ajustes manuais em todas as ${beneficiary.total_transactions} transações.\n\nDeseja continuar?`
+                                        `ATENÇÃO: Isso irá definir "${bulkCategory}" como categoria padrão para TODAS as ${beneficiary.total_transactions} transações deste beneficiário.\n\nDeseja continuar?`
                                     );
                                     if (!confirmed) return;
 
@@ -217,115 +243,135 @@ export function BeneficiaryDetailPanel({
                                         console.error('Error forcing classification:', err);
                                     }
                                 }}
-                                className="whitespace-nowrap bg-indigo-600 text-white px-4 py-2 rounded-xl text-[10px] font-bold hover:bg-indigo-700 transition-all shadow-sm shadow-indigo-100 active:scale-95"
+                                className="whitespace-nowrap bg-[#8B5CF6] text-white px-5 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-[#7C3AED] transition-all shadow-lg shadow-[#8B5CF6]/20 active:scale-95"
                             >
-                                Definir Todas
+                                Reclassificar Tudo
                             </button>
                         </div>
                     </div>
                 </div>
 
-                {/* Batch Actions Bar (Floating/Fixed at top of list) */}
+                {/* Batch Actions Bar (Floating) */}
                 {selectedIds.size > 0 && (
-                    <div className="px-5 py-3 bg-indigo-600 flex items-center justify-between animate-in slide-in-from-top-4 duration-300">
+                    <div className="mx-6 lg:mx-8 mb-4 px-6 py-4 bg-[#1A1A2E] rounded-[1.5rem] flex items-center justify-between animate-in slide-in-from-top-4 duration-300 shadow-xl border border-white/10">
                         <div className="flex items-center gap-3">
-                            <span className="text-white text-xs font-bold">{selectedIds.size} selecionadas</span>
-                            <button
-                                onClick={() => setSelectedIds(new Set())}
-                                className="text-indigo-200 hover:text-white text-[10px] font-bold uppercase tracking-wider underline underline-offset-4"
-                            >
-                                Desmarcar
-                            </button>
+                            <div className="w-8 h-8 rounded-full bg-[#8B5CF6] flex items-center justify-center text-white text-xs font-black">
+                                {selectedIds.size}
+                            </div>
+                            <div>
+                                <p className="text-white text-[11px] font-black uppercase tracking-widest">Selecionadas</p>
+                                <button
+                                    onClick={() => setSelectedIds(new Set())}
+                                    className="text-gray-400 hover:text-white text-[10px] font-bold underline underline-offset-4"
+                                >
+                                    Limpar Seleção
+                                </button>
+                            </div>
                         </div>
                         <div className="flex items-center gap-2">
                             <button
                                 onClick={() => handleBatchUpdate({ category_override: bulkCategory })}
                                 disabled={isBatchUpdating}
-                                className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all"
+                                className="flex items-center gap-1.5 bg-white/5 hover:bg-white/10 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border border-white/5"
                             >
-                                <CheckSquare size={12} />
-                                Aplicar {bulkCategory}
+                                <CheckSquare size={12} className="text-[#8B5CF6]" />
+                                Aplicar
                             </button>
                             <button
                                 onClick={() => handleBatchUpdate({ is_internal_transfer: true, type: 'INTERNAL_TRANSFER' })}
                                 disabled={isBatchUpdating}
-                                className="flex items-center gap-1.5 bg-amber-400 hover:bg-amber-500 text-amber-950 px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all shadow-lg shadow-amber-950/20"
+                                className="flex items-center gap-1.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#1A1A2E] px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg shadow-[#F59E0B]/20"
                             >
                                 <ArrowRightLeft size={12} />
-                                Ignorar (Interna)
+                                Ignorar
                             </button>
                         </div>
                     </div>
                 )}
 
+                {/* List Header */}
+                <div className="px-6 lg:px-8 mb-4 flex items-center justify-between">
+                    <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em]">Últimas Transações</h4>
+                    <div className="h-px flex-1 bg-gray-50 ml-4" />
+                </div>
+
                 {/* Transaction List */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                <div className="flex-1 overflow-y-auto px-6 lg:px-8 pb-8 space-y-3">
                     {loading ? (
-                        <div className="flex justify-center py-12">
-                            <div className="animate-spin rounded-full h-6 w-6 border-2 border-indigo-200 border-t-indigo-600" />
+                        <div className="flex flex-col items-center justify-center py-20 gap-4">
+                            <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#EDE9FE] border-t-[#8B5CF6]" />
+                            <p className="text-[10px] font-black text-[#8B5CF6] uppercase tracking-[0.15em] animate-pulse">Carregando Histórico</p>
                         </div>
                     ) : transactions.length === 0 ? (
-                        <p className="text-center py-12 text-sm text-gray-300 font-medium">Nenhuma transação</p>
+                        <div className="flex flex-col items-center justify-center py-20 text-center">
+                            <div className="p-4 bg-gray-50 rounded-3xl text-gray-300 mb-4">
+                                <Calendar size={32} />
+                            </div>
+                            <p className="text-sm font-bold text-gray-400">Nenhuma transação encontrada</p>
+                            <p className="text-[10px] text-gray-300 font-medium uppercase mt-1">Este registro está vazio no momento</p>
+                        </div>
                     ) : (
                         transactions.map(tx => {
                             const isCredit = tx.type === 'CREDIT';
                             const effectiveCategory = tx.category_override || tx.category || beneficiary.default_category;
+                            const isSelected = selectedIds.has(tx.id);
 
                             return (
                                 <div
                                     key={tx.id}
                                     onClick={() => toggleSelect(tx.id)}
-                                    className={`group flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer ${selectedIds.has(tx.id)
-                                        ? 'bg-indigo-50/50 border-indigo-200'
-                                        : 'border-transparent hover:border-gray-100 hover:bg-gray-50'
+                                    className={`group flex items-center justify-between p-4 rounded-[1.5rem] border transition-all cursor-pointer ${isSelected
+                                        ? 'bg-[#EDE9FE]/50 border-[#8B5CF6] shadow-md shadow-[#8B5CF6]/10'
+                                        : 'bg-white border-gray-100 hover:border-gray-200 hover:shadow-sm'
                                         }`}
                                 >
-                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                    <div className="flex items-center gap-4 min-w-0 flex-1">
                                         <div className="shrink-0">
-                                            {selectedIds.has(tx.id) ? (
-                                                <div className="w-5 h-5 bg-indigo-600 rounded-md flex items-center justify-center shadow-sm">
+                                            {isSelected ? (
+                                                <div className="w-5 h-5 bg-[#8B5CF6] rounded-lg flex items-center justify-center shadow-lg shadow-[#8B5CF6]/20 animate-in zoom-in-75 duration-200">
                                                     <CheckSquare size={12} className="text-white" />
                                                 </div>
                                             ) : (
-                                                <div className="w-5 h-5 border-2 border-gray-100 rounded-md group-hover:border-indigo-200 transition-colors" />
+                                                <div className="w-5 h-5 border-2 border-gray-100 rounded-lg group-hover:border-[#A78BFA] transition-colors" />
                                             )}
                                         </div>
-                                        <div className={`p-1.5 rounded-lg ${isCredit ? 'bg-green-50' : 'bg-red-50'}`}>
-                                            {isCredit
-                                                ? <ArrowDownLeft size={14} className="text-green-500" />
-                                                : <ArrowUpRight size={14} className="text-red-500" />
-                                            }
+                                        
+                                        <div className={`p-2.5 rounded-2xl shrink-0 ${isCredit ? 'bg-[#F0FDF4] text-[#10B981]' : 'bg-[#FEF2F2] text-[#EF4444]'}`}>
+                                            {isCredit ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-gray-800 truncate">{tx.description}</p>
-                                            <div className="flex items-center gap-2 mt-0.5">
-                                                <span className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
-                                                    <Calendar size={9} />
+
+                                        <div className="min-w-0 flex-1">
+                                            <p className={`text-sm font-bold transition-colors truncate ${isSelected ? 'text-[#8B5CF6]' : 'text-[#1A1A2E]'}`}>
+                                                {tx.description}
+                                            </p>
+                                            <div className="flex items-center gap-3 mt-1">
+                                                <span className="text-[10px] text-gray-400 font-bold flex items-center gap-1 uppercase tracking-tight">
+                                                    <Calendar size={10} />
                                                     {new Date(tx.date + 'T00:00:00').toLocaleDateString('pt-BR')}
                                                 </span>
-                                                <span className="text-[10px] text-gray-400">·</span>
-                                                <span className="text-[10px] font-semibold text-gray-400">
+                                                <span className="w-1 h-1 rounded-full bg-gray-200" />
+                                                <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.1em] truncate">
                                                     {effectiveCategory}
                                                 </span>
                                                 {tx.category_override && (
-                                                    <span className="text-[9px] bg-amber-50 text-amber-600 font-bold px-1 py-0.5 rounded">
-                                                        override
+                                                    <span className="text-[8px] bg-[#FEF3C7] text-[#D97706] font-black px-1.5 py-0.5 rounded-full uppercase tracking-widest">
+                                                        Editado
                                                     </span>
                                                 )}
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        <span className={`text-sm font-bold ${isCredit ? 'text-green-600' : 'text-red-600'}`}>
+                                    <div className="flex items-center gap-3 shrink-0 ml-4 group-controls">
+                                        <span className={`text-sm font-black tracking-tight ${isCredit ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
                                             {isCredit ? '+' : '-'}{formatCurrency(Math.abs(tx.amount))}
                                         </span>
                                         <button
                                             onClick={(e) => { e.stopPropagation(); setEditingTransaction(tx); }}
-                                            className="p-1.5 rounded-lg opacity-0 group-hover/controls:opacity-100 hover:bg-gray-100 text-gray-400 hover:text-indigo-600 transition-all"
-                                            aria-label="Editar transação"
+                                            className="p-2 rounded-xl text-gray-300 hover:text-[#8B5CF6] hover:bg-[#EDE9FE] transition-all"
+                                            aria-label="Editar"
                                         >
-                                            <Pencil size={12} />
+                                            <Pencil size={14} />
                                         </button>
                                     </div>
                                 </div>

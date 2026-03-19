@@ -188,54 +188,56 @@ export default function AnnualDashboardPage() {
     };
 
     return (
-        <main className="min-h-screen bg-gray-50/50 p-4 md:p-8 space-y-8 animate-in fade-in duration-500">
-            <div className="max-w-7xl mx-auto">
+        <main className="min-h-screen bg-[#F5F5F7] p-4 lg:p-[3vw] lg:pt-8 space-y-8 animate-in fade-in duration-500">
+            <div className="w-full">
                 {/* Header & Navigation */}
-                <div className="flex flex-col md:flex-row justify-between items-end md:items-center gap-4 mb-8">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
                     <div className="flex items-center gap-4">
                         <Link
                             href="/dashboard"
-                            className="p-2 hover:bg-white rounded-xl transition-all text-gray-400 hover:text-indigo-600 border border-transparent hover:border-gray-100 hover:shadow-sm"
+                            className="group flex flex-col items-center justify-center p-3 hover:bg-white rounded-2xl transition-all text-gray-400 hover:text-[#8B5CF6] border border-transparent hover:border-gray-200 hover:shadow-sm"
                             title="Voltar ao Dashboard"
                         >
-                            <ChevronLeft size={24} />
+                            <ArrowLeft size={22} className="group-hover:-translate-x-1 transition-transform" />
+                            <span className="text-[10px] font-bold mt-1 opacity-0 group-hover:opacity-100 transition-opacity absolute -bottom-5">Voltar</span>
                         </Link>
                         <div>
-                            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-gray-900">
+                            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-[#1A1A2E]">
                                 Visão Anual
                             </h1>
-                            <p className="text-gray-500 mt-1 text-sm uppercase tracking-widest font-medium">
+                            <p className="text-gray-500 text-xs uppercase tracking-widest font-bold mt-0.5">
                                 Fluxo de Caixa Consolidado
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <div className="flex items-center gap-2 bg-white p-1.5 rounded-xl shadow-sm border border-gray-200">
+                    <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-1 bg-white p-1 rounded-full shadow-[0_2px_10px_rgb(0,0,0,0.04)] border border-gray-200/60 transition-hover hover:border-gray-300">
                             <button
                                 onClick={() => setYear(y => y - 1)}
-                                className="p-2 hover:bg-gray-50 rounded-lg transition-colors text-gray-500 hover:text-indigo-600"
+                                className="p-2 md:p-2.5 rounded-full transition-all text-gray-400 hover:bg-[#8B5CF6]/10 hover:text-[#8B5CF6]"
                             >
-                                <ArrowLeft size={18} />
+                                <ArrowLeft size={16} />
                             </button>
-                            <span className="text-lg font-bold tabular-nums tracking-tight px-3 min-w-[80px] text-center text-gray-700">
+                            <span className="text-lg md:text-xl font-black tabular-nums tracking-tighter px-4 min-w-[80px] text-center text-[#1A1A2E]">
                                 {year}
                             </span>
                             <button
                                 onClick={() => setYear(y => y + 1)}
-                                className="p-2 hover:bg-gray-50 rounded-lg transition-colors text-gray-500 hover:text-indigo-600"
+                                className="p-2 md:p-2.5 rounded-full transition-all text-gray-400 hover:bg-[#8B5CF6]/10 hover:text-[#8B5CF6] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-400"
                                 disabled={year >= new Date().getFullYear() + 1}
                             >
-                                <ArrowRight size={18} />
+                                <ArrowRight size={16} />
                             </button>
                         </div>
 
                         <button
                             onClick={handleExport}
-                            className="hidden sm:flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:text-indigo-600 transition-all shadow-sm active:scale-95"
+                            title="Exportar dados do ano atual em CSV"
+                            className="group flex items-center justify-center gap-2 p-3 md:px-5 md:py-2.5 bg-white border border-gray-200/60 rounded-full text-sm font-bold text-gray-600 hover:border-[#8B5CF6] hover:text-[#8B5CF6] transition-all hover:shadow-sm active:scale-95"
                         >
-                            <Download size={16} />
-                            Exportar
+                            <Download size={18} className="group-hover:-translate-y-0.5 transition-transform" />
+                            <span className="hidden md:inline">Exportar CSV</span>
                         </button>
                     </div>
                 </div>
@@ -334,11 +336,14 @@ export default function AnnualDashboardPage() {
                             })
                             .map(d => ({ v: d.value }));
 
+                        const previousMonth = data.months.find(prev => prev.month === m.month - 1);
+
                         return (
                             <MonthCard
                                 key={m.month}
                                 month={m}
                                 year={year}
+                                previousMonth={previousMonth}
                                 trendData={trendData.length > 0 ? trendData : undefined}
                             />
                         );

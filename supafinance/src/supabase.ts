@@ -1,14 +1,40 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { AsyncLocalStorage } from 'async_hooks';
 import 'dotenv/config';
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY;
+const serviceKey = process.env.SUPABASE_SERVICE_KEY;
 
-if (!supabaseUrl || !supabaseKey) {
-  throw new Error('Variáveis SUPABASE_URL e SUPABASE_ANON_KEY são obrigatórias');
+if (!supabaseUrl || !supabaseKey || !serviceKey) {
+  throw new Error('Variáveis SUPABASE_URL, SUPABASE_ANON_KEY e SUPABASE_SERVICE_KEY são obrigatórias');
 }
 
-export const supabase = createClient(supabaseUrl, supabaseKey);
+// Armazena o token JWT por requisição
+export const asyncLocalStorage = new AsyncLocalStorage<{ token: string }>();
+
+// Cliente anônimo padrão (fallback)
+const defaultClient = createClient(supabaseUrl, supabaseKey);
+
+// Cliente que intercepta e aplica o token do usuário logado se existir no contexto
+export const supabase = new Proxy(defaultClient, {
+  get(target, prop, receiver) {
+    const store = asyncLocalStorage.getStore();
+    if (store && store.token) {
+      // Cria um client com o token da sessão atual *on the fly* apenas se necessário
+      const scopedClient = createClient(supabaseUrl, supabaseKey, {
+        global: { headers: { Authorization: `Bearer ${store.token}` } }
+      });
+      const value = Reflect.get(scopedClient, prop, scopedClient);
+      return typeof value === 'function' ? value.bind(scopedClient) : value;
+    }
+    const value = Reflect.get(target, prop, receiver);
+    return typeof value === 'function' ? value.bind(target) : value;
+  }
+}) as SupabaseClient;
+
+// Cliente admin (bypassa RLS) APENAS para middlewares que precisam
+export const supabaseAdmin = createClient(supabaseUrl, serviceKey);
 
 // Tipos do banco
 export interface Account {

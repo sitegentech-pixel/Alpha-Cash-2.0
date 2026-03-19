@@ -1,44 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getSessionToken } from '@/lib/supabase/get-session-token';
+import { supabaseAdmin } from '@/lib/api-logic/supabase-service';
+import crypto from 'crypto';
+
+const GREETINGS: Record<string, string> = {
+    pure: 'Olá! Como posso ajudar?',
+    professor: 'Olá! 🎓 Sou seu Professor de Finanças. Como posso ajudar?',
+    specialist: 'Olá! 📊 Sou Especialista em Investimentos. Qual análise você precisa?',
+    friend: 'E aí! 😊 Tudo bem? O que tá rolando?',
+    advisor: 'Olá! 🧭 Sou seu Conselheiro Financeiro. Vamos conversar?',
+    analyst: 'Olá! 📈 Sou o Analista de Dados. Pronto para análise?',
+    auditor: 'Olá! 🛡️ Sou o Auditor Fiscal. Vamos revisar seus registros?',
+    coach: 'E aí! 💪 Sou seu Treinador Financeiro. Pronto para um desafio que vai mudar seus hábitos? Bora!',
+    therapist: 'Olá! 🧠 Sou o Psicólogo Financeiro. Estou aqui para entender a relação com o seu dinheiro. Como você está se sentindo financeiramente?'
+};
 
 export async function POST(req: NextRequest) {
     try {
-        const supabase = await createClient();
-        const { data: { session } } = await supabase.auth.getSession();
+        const auth = await getSessionToken();
+        if (!auth) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
-        let userId: string;
-        let token: string | undefined;
+        const { personality = 'pure' } = await req.json();
+        const userId = auth.userId;
 
-        if (session) {
-            userId = session.user.id;
-            token = session.access_token;
-        } else {
-            console.warn('[AI API /new-conversation] No session found, using fallback user ID');
-            const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
-            const { data: existingAccounts } = await supabase.from('accounts').select('user_id').limit(1);
-            userId = existingAccounts && existingAccounts.length > 0 ? existingAccounts[0].user_id : DEFAULT_USER_ID;
-            token = '';
-        }
+        // Finalizar conversas ativas
+        await supabaseAdmin
+            .from('ai_conversations')
+            .update({ is_active: false, ended_at: new Date().toISOString() })
+            .eq('user_id', userId)
+            .eq('is_active', true);
 
-        const body = await req.json();
-        const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:3000';
+        const newConvId = crypto.randomUUID();
+        const greeting = GREETINGS[personality] || GREETINGS.pure;
 
-        const headers: Record<string, string> = {
-            'Content-Type': 'application/json',
-            'x-user-id': userId
-        };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const { error } = await supabaseAdmin
+            .from('ai_conversations')
+            .insert({
+                conversation_id: newConvId,
+                user_id: userId,
+                user_message: '',
+                ai_response: greeting,
+                personality,
+                is_active: true,
+                created_at: new Date().toISOString()
+            });
 
-        const response = await fetch(`${BACKEND_URL}/ai/conversations/new`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(body)
-        });
+        if (error) throw error;
 
-        const data = await response.json();
-        return NextResponse.json(data, { status: response.status });
+        return NextResponse.json({ conversationId: newConvId, personality, greeting });
     } catch (error: any) {
-        console.error('API Error in /api/ai/conversations/new:', error);
-        return NextResponse.json({ error: 'Failed to proxy request', details: error.message }, { status: 500 });
+        console.error('Error creating conversation:', error);
+        return NextResponse.json({ error: 'Failed to create conversation', details: error.message }, { status: 500 });
     }
 }

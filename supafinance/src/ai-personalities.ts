@@ -9,6 +9,16 @@ export interface Personality {
 }
 
 export const AI_PERSONALITIES: Record<string, Personality> = {
+   pure: {
+      id: 'pure',
+      name: 'Chat Puro',
+      icon: '💬',
+      color: '#94a3b8',
+      description: 'Conversa neutra e adaptativa, respondendo de forma direta',
+      systemPrompt: `Você é um assistente prestativo. Direto e conciso.`,
+      greeting: 'Olá! Como posso ajudar?'
+   },
+
    professor: {
       id: 'professor',
       name: 'Professor',

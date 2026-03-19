@@ -7,12 +7,15 @@ export interface Transaction {
     date: string;
     description: string;
     amount: number;
-    type: 'CREDIT' | 'DEBIT';
+    type: 'CREDIT' | 'DEBIT' | 'ADJUSTMENT' | 'INTERNAL_TRANSFER';
     category?: string;
     counterparty_name?: string;
     is_internal_transfer?: boolean;
+    is_ignored?: boolean;
+    category_override?: string;
     paired_with?: string;
     account_name?: string;
+    bank?: string;
     beneficiary_id?: string;
     beneficiary_default_category?: string;
     effective_category?: string;

@@ -14,6 +14,7 @@ interface CategoryDistributionChartProps {
     data: CategoryData[];
     type: 'CREDIT' | 'DEBIT';
     onTypeChange: (type: 'CREDIT' | 'DEBIT') => void;
+    onAddRequest?: () => void;
 }
 
 const COLORS = [
@@ -39,7 +40,7 @@ const CustomTooltip = ({ active, payload }: any) => {
     );
 };
 
-export function CategoryDistributionChart({ data, type, onTypeChange }: CategoryDistributionChartProps) {
+export function CategoryDistributionChart({ data, type, onTypeChange, onAddRequest }: CategoryDistributionChartProps) {
     const [activeIndex, setActiveIndex] = useState<number | null>(null);
     const total = data.reduce((sum, item) => sum + item.value, 0);
 
@@ -64,7 +65,7 @@ export function CategoryDistributionChart({ data, type, onTypeChange }: Category
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
                 <div className="h-[220px] relative">
                     <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
@@ -133,8 +134,16 @@ export function CategoryDistributionChart({ data, type, onTypeChange }: Category
                         );
                     })}
                     {data.length === 0 && (
-                        <div className="text-center py-8 text-gray-400 text-sm">
-                            Sem dados para exibir
+                        <div className="text-center py-8 text-gray-400 text-sm flex flex-col items-center">
+                            <span>Adicione um lançamento para ver sua distribuição</span>
+                            {onAddRequest && (
+                                <button
+                                    onClick={onAddRequest}
+                                    className="mt-4 text-xs bg-[#A78BFA]/10 text-[#A78BFA] px-4 py-2 rounded-full font-bold hover:bg-[#A78BFA]/20 transition-colors flex items-center gap-1"
+                                >
+                                    + Lançamento
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>

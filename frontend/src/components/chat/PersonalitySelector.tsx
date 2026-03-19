@@ -58,7 +58,7 @@ export function PersonalitySelector({ selected, onSelect, onClose }: Personality
                     </button>
                     <button
                         onClick={handleConfirm}
-                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3.5 bg-[#6B4EFF] text-white rounded-xl font-semibold hover:bg-[#5A3EE0] hover:shadow-lg hover:shadow-indigo-500/25 transition-all text-sm active:scale-[0.98]"
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3.5 bg-[#8B5CF6] text-white rounded-xl font-semibold hover:bg-[#7C3AED] hover:shadow-lg hover:shadow-[#8B5CF6]/25 transition-all text-sm active:scale-[0.98]"
                     >
                         Confirmar Seleção <ArrowRight size={18} />
                     </button>

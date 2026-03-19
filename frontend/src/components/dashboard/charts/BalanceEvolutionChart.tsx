@@ -14,6 +14,7 @@ interface DataPoint {
 interface BalanceEvolutionChartProps {
     data: DataPoint[];
     initialBalance: number;
+    height?: number;
 }
 
 const CustomTooltip = ({ active, payload, label }: any) => {
@@ -50,7 +51,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
     );
 };
 
-export function BalanceEvolutionChart({ data, initialBalance }: BalanceEvolutionChartProps) {
+export function BalanceEvolutionChart({ data, initialBalance, height = 300 }: BalanceEvolutionChartProps) {
     return (
         <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 h-full">
             <div className="mb-6">
@@ -58,13 +59,13 @@ export function BalanceEvolutionChart({ data, initialBalance }: BalanceEvolution
                 <p className="text-sm text-gray-500">Acompanhamento diário das finanças</p>
             </div>
 
-            <div className="h-[300px] w-full">
+            <div className="w-full" style={{ height }}>
                 <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                         <defs>
                             <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.15} />
-                                <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                                <stop offset="5%" stopColor="#A78BFA" stopOpacity={0.2} />
+                                <stop offset="95%" stopColor="#A78BFA" stopOpacity={0} />
                             </linearGradient>
                         </defs>
 
@@ -91,11 +92,11 @@ export function BalanceEvolutionChart({ data, initialBalance }: BalanceEvolution
                         <Area
                             type="monotone"
                             dataKey="balance"
-                            stroke="#4f46e5"
+                            stroke="#A78BFA"
                             strokeWidth={4}
                             fill="url(#colorBalance)"
                             animationDuration={2000}
-                            activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2, fill: '#4f46e5' }}
+                            activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2, fill: '#A78BFA' }}
                         />
                     </AreaChart>
                 </ResponsiveContainer>

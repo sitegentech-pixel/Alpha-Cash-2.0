@@ -13,8 +13,8 @@ export const PersonalityCard: React.FC<PersonalityCardProps> = ({ personality, i
         <button
             onClick={() => onSelect(personality.id)}
             className={`text-left p-6 border-2 transition-all duration-300 relative rounded-2xl group ${isSelected
-                    ? 'border-indigo-600 bg-indigo-50/10 shadow-md ring-1 ring-indigo-500/10'
-                    : 'border-gray-100 bg-white hover:border-gray-200 hover:shadow-lg'
+                    ? 'border-[#8B5CF6] bg-[#8B5CF6]/5 shadow-md ring-1 ring-[#8B5CF6]/10'
+                    : 'border-gray-100 bg-white hover:border-[#8B5CF6]/30 hover:shadow-lg'
                 }`}
         >
             <div className="flex items-start gap-4">
@@ -27,7 +27,7 @@ export const PersonalityCard: React.FC<PersonalityCardProps> = ({ personality, i
 
                 <div className="flex-1">
                     <div className="flex items-center justify-between mb-1">
-                        <h3 className="font-bold text-[17px] text-gray-900 group-hover:text-indigo-900 transition-colors">
+                        <h3 className={`font-bold text-[17px] transition-colors ${isSelected ? 'text-[#8B5CF6]' : 'text-gray-900 group-hover:text-[#8B5CF6]'}`}>
                             {personality.name}
                         </h3>
                     </div>
@@ -39,8 +39,8 @@ export const PersonalityCard: React.FC<PersonalityCardProps> = ({ personality, i
 
             <div
                 className={`absolute top-4 right-4 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${isSelected
-                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                        : 'border-gray-200 bg-transparent group-hover:border-indigo-300'
+                        ? 'bg-[#8B5CF6] border-[#8B5CF6] text-white shadow-sm'
+                        : 'border-gray-200 bg-transparent group-hover:border-[#8B5CF6]/40'
                     }`}
             >
                 {isSelected && <Check size={12} strokeWidth={3} />}

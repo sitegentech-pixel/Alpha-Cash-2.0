@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
         // ============================================
         const { data: currentTxs, error: txError } = await supabase
             .from('transactions')
-            .select('id, amount, type, description, date, account_id, category, category_override, is_internal_transfer, paired_with, accounts(name), beneficiaries(default_category)')
+            .select('id, amount, type, description, date, account_id, wallet_id, category, category_override, is_internal_transfer, paired_with, accounts(name), bank_wallets(name), beneficiaries(default_category)')
             .gte('date', startOfMonth)
             .lte('date', endOfMonth)
             .order('date', { ascending: true });
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
             const effectiveCategory = t.category_override || beneficiaryDefault || t.category || 'Outros';
             return {
                 ...t,
-                account_name: t.accounts?.name,
+                account_name: t.accounts?.name || t.bank_wallets?.name || t.bank || 'Desconhecido',
                 category: effectiveCategory
             };
         });
