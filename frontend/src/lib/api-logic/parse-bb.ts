@@ -1,9 +1,4 @@
-import { createRequire } from 'module';
 import crypto from 'crypto';
-
-const require = createRequire(import.meta.url);
-const pdfParseModule = require('pdf-parse');
-const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
 
 export interface ParsedTransaction {
   date: string;               // YYYY-MM-DD
@@ -112,14 +107,17 @@ export async function parseBBPDF(buffer: Buffer): Promise<ParsedTransaction[]> {
   let parser: any = null;
   let text: string;
   try {
-    // pdf-parse v2: class API
+    // pdf-parse v2: class API (dynamic import — safe for serverless)
+    const pdfMod = await import('pdf-parse');
+    const PDFParse = (pdfMod as any).PDFParse || (pdfMod as any).default || pdfMod;
     parser = new PDFParse({ data: buffer });
     const data = await parser.getText();
     text = data.text;
     await parser.destroy();
   } catch {
     // pdf-parse v1: function API fallback
-    const pdfParse = require('pdf-parse');
+    const pdfMod = await import('pdf-parse');
+    const pdfParse = (pdfMod as any).default || pdfMod;
     const data = await pdfParse(buffer);
     text = data.text;
   }

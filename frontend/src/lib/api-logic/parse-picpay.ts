@@ -1,9 +1,4 @@
 import crypto from 'crypto';
-import { createRequire } from 'module';
-
-const require = createRequire(import.meta.url);
-const pdfParseModule = require('pdf-parse');
-const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
 
 // ==================== INTERFACES ====================
 
@@ -122,6 +117,8 @@ export async function parsePicPayPDF(pdfBuffer: Buffer): Promise<ParsedTransacti
     let parser: any = null;
     try {
         console.log('Using pdf-parse v2...');
+        const pdfMod = await import('pdf-parse');
+        const PDFParse = (pdfMod as any).PDFParse || (pdfMod as any).default || pdfMod;
         parser = new PDFParse({ data: pdfBuffer });
         const data = await parser.getText();
         const text = data.text;
