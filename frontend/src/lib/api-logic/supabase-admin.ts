@@ -1,27 +1,29 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+function makeClient(): SupabaseClient {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
+    const key = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+    return createClient(url, key);
+}
 
-/**
- * Cliente admin/service-role (privado) ou cliente padrão.
- * No ambiente atual, estamos usando a anon key para respeitar as permissões RLS.
- */
-export const supabase = createClient(supabaseUrl || '', supabaseKey || '');
+// Proxy lazy: createClient só é chamado quando a primeira property é acessada,
+// não no boot do módulo. Evita TypeError se env vars não estiverem prontas.
+export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
+    get(_t, prop: string | symbol) {
+        return (makeClient() as any)[prop];
+    },
+});
 
 /**
  * Cria um cliente Supabase autenticado com o token do usuário.
  * Útil para garantir que o RLS seja aplicado corretamente no backend.
  */
 export function createAuthClient(token: string) {
-    const headers: Record<string, string> = {};
-    if (token) {
-        headers.Authorization = `Bearer ${token}`;
-    }
-
-    return createClient(supabaseUrl!, supabaseKey!, {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '';
+    const key = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+    return createClient(url, key, {
         global: {
-            headers,
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
         },
     });
 }

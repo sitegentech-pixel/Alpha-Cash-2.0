@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import crypto from 'crypto';
 
 // ==================== INTERFACES ====================
@@ -114,11 +115,11 @@ function inferCategory(description: string): string {
 export async function parsePicPayPDF(pdfBuffer: Buffer): Promise<ParsedTransaction[]> {
     console.log('Starting PicPay PDF parsing...');
 
+    const _req = createRequire(import.meta.url);
+    const pdfParseModule = _req('pdf-parse');
+    const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
     let parser: any = null;
     try {
-        console.log('Using pdf-parse v2...');
-        const pdfMod = await import('pdf-parse');
-        const PDFParse = (pdfMod as any).PDFParse || (pdfMod as any).default || pdfMod;
         parser = new PDFParse({ data: pdfBuffer });
         const data = await parser.getText();
         const text = data.text;

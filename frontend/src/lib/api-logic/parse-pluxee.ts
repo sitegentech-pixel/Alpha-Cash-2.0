@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import crypto from 'crypto';
 
 export interface ParsedTransaction {
@@ -84,8 +85,9 @@ function classifyPluxee(description: string): {
 }
 
 export async function parsePluxeePDF(buffer: Buffer): Promise<ParsedTransaction[]> {
-    const pdfMod = await import('pdf-parse');
-    const PDFParse = (pdfMod as any).PDFParse || (pdfMod as any).default || pdfMod;
+    const _req = createRequire(import.meta.url);
+    const pdfParseModule = _req('pdf-parse');
+    const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
     const parser = new PDFParse({ data: buffer });
     const pdfResult = await parser.getText();
     await parser.destroy();

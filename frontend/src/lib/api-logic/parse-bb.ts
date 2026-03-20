@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import crypto from 'crypto';
 
 export interface ParsedTransaction {
@@ -106,19 +107,18 @@ function isComplementLine(line: string): boolean {
 export async function parseBBPDF(buffer: Buffer): Promise<ParsedTransaction[]> {
   let parser: any = null;
   let text: string;
+  const _req = createRequire(import.meta.url);
+  const pdfParseModule = _req('pdf-parse');
+  const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
   try {
-    // pdf-parse v2: class API (dynamic import — safe for serverless)
-    const pdfMod = await import('pdf-parse');
-    const PDFParse = (pdfMod as any).PDFParse || (pdfMod as any).default || pdfMod;
+    // pdf-parse v2: class API
     parser = new PDFParse({ data: buffer });
     const data = await parser.getText();
     text = data.text;
     await parser.destroy();
   } catch {
     // pdf-parse v1: function API fallback
-    const pdfMod = await import('pdf-parse');
-    const pdfParse = (pdfMod as any).default || pdfMod;
-    const data = await pdfParse(buffer);
+    const data = await pdfParseModule(buffer);
     text = data.text;
   }
 

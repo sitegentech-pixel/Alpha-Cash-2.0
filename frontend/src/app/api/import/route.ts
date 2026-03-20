@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createRequire } from 'module';
 import { parseNubankCSV } from '@/lib/api-logic/parse-nubank';
 import { parsePicPayPDF } from '@/lib/api-logic/parse-picpay';
 import { parseInterCSV } from '@/lib/api-logic/parse-inter';
@@ -62,11 +63,12 @@ export async function POST(req: NextRequest) {
                     transactions = await parseCaixaPDF(buffer);
                     detectedBank = 'caixa';
                 } else {
-                    // Content-based detection fallback — usa PDFParse class (pdf-parse v2)
+                    // Content-based detection fallback
                     let content = '';
                     try {
-                        const mod = await import('pdf-parse');
-                        const PDFParseClass = (mod as any).PDFParse;
+                        const _req = createRequire(import.meta.url);
+                        const pdfMod = _req('pdf-parse');
+                        const PDFParseClass = pdfMod.PDFParse || pdfMod;
                         const parser = new PDFParseClass({ data: buffer });
                         const pdfData = await parser.getText();
                         content = pdfData.text;
