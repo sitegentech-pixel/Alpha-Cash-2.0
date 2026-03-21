@@ -3,10 +3,12 @@
 import React, { useState, useRef } from 'react';
 import { X, Upload, CheckCircle, AlertCircle, Loader2, FileText, File } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { BANK_DISPLAY_NAME, type SupportedBank } from '@/lib/api-logic/detect-bank';
 
 interface FileUploadStatus {
     file: File;
     status: 'pending' | 'processing' | 'success' | 'error';
+    bank?: SupportedBank;
     inserted?: number;
     duplicates?: number;
     total?: number;
@@ -40,7 +42,6 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
         const { data: { session } } = await supabase.auth.getSession();
 
         for (const fileStatus of filesToProcess) {
-            // Update to processing
             setFiles(prev => prev.map(f =>
                 f.file === fileStatus.file ? { ...f, status: 'processing' } : f
             ));
@@ -62,17 +63,17 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
 
                 if (!response.ok) {
                     const errorData = await response.json();
-                    throw new Error(errorData.error || 'Erro no upload');
+                    throw new Error(errorData.message || errorData.error || 'Erro no upload');
                 }
 
                 const result = await response.json();
 
-                // Update to success
                 setFiles(prev => prev.map(f =>
                     f.file === fileStatus.file
                         ? {
                             ...f,
                             status: 'success',
+                            bank: result.bank,
                             inserted: result.inserted,
                             duplicates: result.duplicates,
                             total: result.total
@@ -81,7 +82,6 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                 ));
 
             } catch (error: any) {
-                // Update to error
                 setFiles(prev => prev.map(f =>
                     f.file === fileStatus.file
                         ? { ...f, status: 'error', error: error.message }
@@ -90,15 +90,12 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
             }
         }
 
-        // Check if all files are done
-        const allDone = filesToProcess.every(f => {
-            const current = files.find(ff => ff.file === f.file);
+        const allDone = filesToProcess.every(fp => {
+            const current = files.find(f => f.file === fp.file);
             return current?.status === 'success' || current?.status === 'error';
         });
 
-        if (allDone) {
-            onSuccess();
-        }
+        if (allDone) onSuccess();
     };
 
     const handleDragOver = (e: React.DragEvent) => {
@@ -106,9 +103,7 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
         setIsDragging(true);
     };
 
-    const handleDragLeave = () => {
-        setIsDragging(false);
-    };
+    const handleDragLeave = () => setIsDragging(false);
 
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
@@ -135,7 +130,7 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                         <h2 className="text-xl font-bold text-gray-800">Upload em Massa</h2>
                         <p className="text-sm text-gray-500 mt-1">
                             {files.length === 0
-                                ? 'Selecione múltiplos arquivos CSV ou PDF'
+                                ? 'Selecione múltiplos arquivos CSV, PDF ou OFX'
                                 : `${successCount} de ${files.length} processados`}
                         </p>
                     </div>
@@ -153,10 +148,11 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                         onDragOver={handleDragOver}
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
-                        className={`m-6 border-2 border-dashed rounded-2xl p-12 flex flex-col items-center justify-center transition-all cursor-pointer ${isDragging
-                            ? 'border-indigo-500 bg-indigo-50'
-                            : 'border-gray-200 hover:border-indigo-300 hover:bg-gray-50'
-                            }`}
+                        className={`m-6 border-2 border-dashed rounded-2xl p-12 flex flex-col items-center justify-center transition-all cursor-pointer ${
+                            isDragging
+                                ? 'border-indigo-500 bg-indigo-50'
+                                : 'border-gray-200 hover:border-indigo-300 hover:bg-gray-50'
+                        }`}
                         onClick={() => fileInputRef.current?.click()}
                     >
                         <div className="w-16 h-16 rounded-full bg-indigo-100 flex items-center justify-center mb-4">
@@ -167,6 +163,9 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                         </p>
                         <p className="text-sm text-gray-500">
                             Nubank, Inter (CSV) · PicPay, Pluxee, BB, Caixa (PDF)
+                        </p>
+                        <p className="text-xs text-gray-400 mt-1">
+                            Também aceitamos arquivos .OFX do Itaú, Bradesco, Santander e outros
                         </p>
                     </div>
                 )}
@@ -182,6 +181,8 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                                 <div className="flex-shrink-0">
                                     {fileStatus.file.name.endsWith('.pdf') ? (
                                         <FileText size={24} className="text-red-500" />
+                                    ) : fileStatus.file.name.endsWith('.ofx') || fileStatus.file.name.endsWith('.qfx') ? (
+                                        <FileText size={24} className="text-blue-500" />
                                     ) : (
                                         <File size={24} className="text-green-500" />
                                     )}
@@ -196,9 +197,9 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                                         {fileStatus.status === 'processing' && '🔄 Processando...'}
                                         {fileStatus.status === 'success' && (
                                             <span className="text-green-600">
-                                                ✅ {fileStatus.inserted} importadas
+                                                Extrato do {fileStatus.bank ? BANK_DISPLAY_NAME[fileStatus.bank] ?? fileStatus.bank : 'banco'} importado com sucesso — {fileStatus.inserted} transações
                                                 {fileStatus.duplicates && fileStatus.duplicates > 0
-                                                    ? `, ${fileStatus.duplicates} duplicadas ignoradas`
+                                                    ? ` (${fileStatus.duplicates} duplicadas ignoradas)`
                                                     : ''}
                                             </span>
                                         )}
@@ -230,7 +231,7 @@ export const MassUploadModal = ({ isOpen, onClose, onSuccess }: MassUploadModalP
                         ref={fileInputRef}
                         type="file"
                         multiple
-                        accept=".csv,.pdf"
+                        accept=".csv,.pdf,.ofx,.qfx"
                         onChange={(e) => handleFiles(e.target.files)}
                         className="hidden"
                     />

@@ -21,6 +21,7 @@ import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { SortableBankCard } from './SortableBankCard';
 import { BankCard } from '@/components/BankCard';
 import { ImportButton } from '@/components/ImportButton';
+import { BANK_DISPLAY_NAME, type SupportedBank } from '@/lib/api-logic/detect-bank';
 
 interface BankCardsContainerProps {
   bankSummaries: any;
@@ -104,17 +105,12 @@ export function BankCardsContainer({ bankSummaries, wallets, onDeleteRequest, lo
     const matchedWallet = wallets.find(w => w.name.toLowerCase() === id.toLowerCase());
     
     const bankNameSlug = id.toLowerCase();
-    const bankType = (['nubank', 'picpay', 'inter', 'pluxee', 'bb', 'caixa'] as const).includes(bankNameSlug as any) 
-        ? bankNameSlug as 'nubank' | 'picpay' | 'inter' | 'pluxee' | 'bb' | 'caixa' 
+    const bankType = (['nubank', 'picpay', 'inter', 'pluxee', 'bb', 'caixa'] as const).includes(bankNameSlug as any)
+        ? bankNameSlug as 'nubank' | 'picpay' | 'inter' | 'pluxee' | 'bb' | 'caixa'
         : 'custom';
 
-    const accountNameFormatted = 
-        bankNameSlug === 'bb' ? 'Banco do Brasil' :
-        bankNameSlug === 'caixa' ? 'Caixa Econômica' :
-        bankNameSlug === 'inter' ? 'Inter' :
-        bankNameSlug === 'nubank' ? 'Nubank' :
-        bankNameSlug === 'picpay' ? 'PicPay' :
-        bankNameSlug === 'pluxee' ? 'Pluxee' : id;
+    // Usa BANK_DISPLAY_NAME para bancos conhecidos (incluindo OFX); fallback para o id bruto
+    const accountNameFormatted = BANK_DISPLAY_NAME[bankNameSlug as SupportedBank] ?? id;
 
     return (
         <BankCard
@@ -123,8 +119,11 @@ export function BankCardsContainer({ bankSummaries, wallets, onDeleteRequest, lo
             summary={sum}
             customColor={matchedWallet?.color}
             walletId={matchedWallet?.id}
-            onDelete={onDeleteRequest}
-            // If it's overlay, we can apply specific box-shadow to wrap around the standard card
+            // Sempre passa o slug bruto (ex: "itau") — não o nome formatado (ex: "Itaú")
+            // para garantir que handleDeleteRequest normalize corretamente para a API
+            onDelete={(walletId, _displayName, txCount) =>
+                onDeleteRequest(walletId, bankNameSlug, txCount)
+            }
         />
     );
   };

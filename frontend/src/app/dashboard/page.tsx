@@ -15,6 +15,7 @@ import { AddTransactionModal } from '@/components/AddTransactionModal';
 import { AddWalletModal } from '@/components/AddWalletModal';
 import { DeleteWalletModal } from '@/components/DeleteWalletModal';
 import { createClient } from '@/lib/supabase/client';
+import { BANK_DISPLAY_NAME, type SupportedBank } from '@/lib/api-logic/detect-bank';
 
 // New Components
 import { KPISection } from '@/components/dashboard/KPISection';
@@ -60,7 +61,8 @@ export default function DashboardPage() {
     // Delete bank state
     const [deleteTarget, setDeleteTarget] = useState<{
         walletId?: string;
-        name: string;
+        name: string;        // slug usado na chamada da API (ex: 'itau')
+        displayName: string; // nome exibido no modal (ex: 'Itaú')
         txCount: number;
         isFixed: boolean;
     } | null>(null);
@@ -113,9 +115,17 @@ export default function DashboardPage() {
     }, []);
 
     const handleDeleteRequest = useCallback((walletId: string | undefined, name: string, txCount: number) => {
-        const FIXED_BANKS = ['nubank', 'picpay', 'inter', 'pluxee', 'bb', 'caixa'];
-        const isFixed = FIXED_BANKS.includes(name.toLowerCase()) || !walletId;
-        setDeleteTarget({ walletId, name, txCount, isFixed });
+        // Bancos fixos: importados via arquivo (CSV/PDF/OFX) — sem walletId de carteira manual
+        const FIXED_BANKS = [
+            'nubank', 'picpay', 'inter', 'pluxee', 'bb', 'caixa',
+            // Bancos via OFX
+            'itau', 'bradesco', 'santander', 'sicredi', 'sicoob', 'ofx',
+        ];
+        // Normaliza: remove acentos e converte para minúsculas (ex: "Itaú" → "itau")
+        const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const isFixed = FIXED_BANKS.includes(slug) || !walletId;
+        const displayName = BANK_DISPLAY_NAME[slug as SupportedBank] ?? name;
+        setDeleteTarget({ walletId, name: slug, displayName, txCount, isFixed });
     }, []);
 
     const handleDeleteConfirm = useCallback(async () => {
@@ -265,10 +275,19 @@ export default function DashboardPage() {
                             Admin
                         </Link>
                     )}
-                    <button onClick={() => setIsAddTransactionOpen(true)} className="flex items-center gap-2 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-6 py-2.5 rounded-full font-bold shadow-[0_4px_14px_rgba(139,92,246,0.3)] transition-all hover:scale-105 active:scale-95 text-sm tracking-tight">
+                    <button 
+                        id="btn-add-transaction"
+                        onClick={() => setIsAddTransactionOpen(true)} 
+                        className="flex items-center gap-2 bg-[#8B5CF6] hover:bg-[#7C3AED] text-white px-6 py-2.5 rounded-full font-bold shadow-[0_4px_14px_rgba(139,92,246,0.3)] transition-all hover:scale-105 active:scale-95 text-sm tracking-tight"
+                    >
                         <Plus size={18} /> Lançamento
                     </button>
-                    <Link href="/chat" className="flex items-center justify-center w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-all" title="Chat com IA">
+                    <Link 
+                        id="ai-chat-link"
+                        href="/chat" 
+                        className="flex items-center justify-center w-10 h-10 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-all" 
+                        title="Chat com IA"
+                    >
                         <Sparkles size={18} />
                     </Link>
                     <Link href="/profile" className="flex items-center justify-center w-10 h-10 bg-gray-100 rounded-full text-gray-600 hover:bg-gray-200 transition-all" title="Meu Perfil">
@@ -293,7 +312,7 @@ export default function DashboardPage() {
             <div className="w-full px-4 lg:px-[3vw] mx-auto space-y-8 mt-6 lg:mt-8">
 
                 {/* 1. Date Navigation */}
-                <div className="flex justify-center mb-6">
+                <div id="date-navigation" className="flex justify-center mb-6">
                     <DateNavigation
                         currentDate={currentDate}
                         onPrevMonth={handlePrevMonth}
@@ -313,13 +332,15 @@ export default function DashboardPage() {
                 <WeeklyEngagementCard />
 
                 {/* 2. KPI Section */}
-                <KPISection
-                    previousBalance={summary?.previousBalance || 0}
-                    monthRevenue={summary?.totalCredits || 0}
-                    monthExpenses={summary?.totalDebits || 0}
-                    currentBalance={summary?.balance || 0}
-                    loading={loading}
-                />
+                <div id="kpi-section">
+                    <KPISection
+                        previousBalance={summary?.previousBalance || 0}
+                        monthRevenue={summary?.totalCredits || 0}
+                        monthExpenses={summary?.totalDebits || 0}
+                        currentBalance={summary?.balance || 0}
+                        loading={loading}
+                    />
+                </div>
 
                 {/* 2.5 Alerts Section */}
                 <section>
@@ -331,7 +352,7 @@ export default function DashboardPage() {
                 </section>
 
                 {/* 3. Bank Cards (Grid com DnD via Context Component) */}
-                <section className="animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: '400ms' }}>
+                <section id="bank-accounts-section" className="animate-in fade-in slide-in-from-bottom-2 duration-300" style={{ animationDelay: '400ms' }}>
                     <div className="flex justify-between items-end mb-3 px-2">
                         <div className="flex items-center gap-2 text-gray-400">
                             <LayoutGrid size={16} />
@@ -339,6 +360,7 @@ export default function DashboardPage() {
                         </div>
 
                         <button
+                            id="btn-analyze-transfers"
                             onClick={analyzeTransfers}
                             disabled={isTransferAnalyzing}
                             className={`
@@ -392,7 +414,7 @@ export default function DashboardPage() {
                     </div>
 
                     {/* Row 2: Goals (4 cols) & Transactions (8 cols) */}
-                    <div className="lg:col-span-4 min-h-[400px]">
+                    <div id="goals-widget" className="lg:col-span-4 min-h-[400px]">
                         <GoalsWidget />
                     </div>
                     
@@ -444,13 +466,14 @@ export default function DashboardPage() {
                     isOpen={!!deleteTarget}
                     onClose={() => setDeleteTarget(null)}
                     onConfirm={handleDeleteConfirm}
-                    walletName={deleteTarget?.name ?? ''}
+                    walletName={deleteTarget?.displayName ?? ''}
                     transactionCount={deleteTarget?.txCount}
                 />
 
                 <Toaster richColors position="top-center" closeButton />
 
                 {/* PIX Donate — mobile only, acima do BottomNav */}
+
                 <div className="lg:hidden px-4 pb-2 mb-20">
                     <PixDonateCard variant="inline" />
                 </div>
@@ -490,7 +513,6 @@ export default function DashboardPage() {
                         )}
                     </div>
                 </div>
-
             </div>
         </main>
     );

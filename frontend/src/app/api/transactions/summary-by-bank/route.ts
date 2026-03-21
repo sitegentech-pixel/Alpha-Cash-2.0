@@ -62,13 +62,20 @@ export async function GET(request: NextRequest) {
         };
 
         const normalizeBankName = (raw: string) => {
-            const lower = raw.toLowerCase();
+            const lower = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             if (lower.includes('nubank')) return 'nubank';
             if (lower.includes('picpay')) return 'picpay';
             if (lower.includes('inter')) return 'inter';
             if (lower.includes('pluxee')) return 'pluxee';
-            if (lower.includes('banco do brasil') || lower.includes('bb')) return 'bb';
+            if (lower.includes('banco do brasil') || lower === 'bb') return 'bb';
             if (lower.includes('caixa')) return 'caixa';
+            // Bancos via OFX
+            if (lower === 'itau') return 'itau';
+            if (lower === 'bradesco') return 'bradesco';
+            if (lower === 'santander') return 'santander';
+            if (lower === 'sicredi') return 'sicredi';
+            if (lower === 'sicoob') return 'sicoob';
+            if (lower === 'ofx') return 'ofx';
             return 'custom';
         };
 

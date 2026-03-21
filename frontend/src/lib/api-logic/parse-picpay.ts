@@ -16,13 +16,11 @@ export interface ParsedTransaction {
     bank: 'picpay';
     account?: string;
     month: string;             // YYYY-MM para agrupamento
+    payment_method?: string;   // Forma de pagamento (novo formato)
 }
 
 // ==================== FUNÇÕES AUXILIARES ====================
 
-/**
- * Gera ID único para evitar duplicatas
- */
 function generateExternalId(transaction: {
     date: string;
     time: string;
@@ -42,21 +40,23 @@ function generateExternalId(transaction: {
 }
 
 /**
- * Parse valor monetário brasileiro
+ * Parse valor monetário brasileiro — suporta sinal − (U+2212) e + além do - comum
  */
 function parseAmount(valueStr: string): { amount: number; type: 'CREDIT' | 'DEBIT' } {
-    // Remover "R$", espaços e normalizar
-    const cleanValue = valueStr
+    // Normalizar sinal unicode menos (−, U+2212) para hífen comum
+    const normalized = valueStr.replace(/−/g, '-').replace(/\+/g, '');
+
+    const cleanValue = normalized
         .replace(/R\$/g, '')
         .replace(/\s/g, '')
-        .replace(/\./g, '')  // Remover separador de milhares
-        .replace(',', '.');   // Converter vírgula decimal
+        .replace(/\./g, '')   // Separador de milhares
+        .replace(',', '.');   // Vírgula decimal → ponto
 
-    const isDebit = valueStr.trim().startsWith('-');
+    const isDebit = normalized.trim().startsWith('-');
     const amount = parseFloat(cleanValue);
 
     if (isNaN(amount)) {
-        console.warn('Failed to parse amount:', valueStr);
+        console.warn('[PicPay] Falha ao parsear valor:', valueStr);
         return { amount: 0, type: 'DEBIT' };
     }
 
@@ -67,15 +67,13 @@ function parseAmount(valueStr: string): { amount: number; type: 'CREDIT' | 'DEBI
 }
 
 /**
- * Parse data e hora
+ * Parse data DD/MM/YYYY + hora HH:MM:SS (formato antigo)
  */
 function parseDateTime(dateStr: string, timeStr: string): {
     date: string;
     time: string;
     month: string;
 } {
-    // dateStr: DD/MM/YYYY
-    // timeStr: HH:MM:SS
     const [day, month, year] = dateStr.split('/');
     const isoDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 
@@ -86,9 +84,6 @@ function parseDateTime(dateStr: string, timeStr: string): {
     };
 }
 
-/**
- * Inferir categoria da descrição
- */
 function inferCategory(description: string): string {
     const categoryMap: Record<string, string[]> = {
         'Transferência': ['Pix Enviado', 'Pix Recebido', 'Recebimento via PIX'],
@@ -107,156 +102,289 @@ function inferCategory(description: string): string {
     return 'Outros';
 }
 
-// ==================== PARSER PRINCIPAL ====================
+// ==================== DETECÇÃO DE FORMATO ====================
 
 /**
- * Parse PDF do PicPay
+ * Detecta o formato do extrato PicPay pelo texto extraído do PDF.
+ * Novo formato contém "Saldo ao final do dia".
  */
+function detectFormat(text: string): 'old' | 'new' {
+    return text.includes('Saldo ao final do dia') ? 'new' : 'old';
+}
+
+// ==================== PARSER FORMATO ANTIGO ====================
+
+function parseOldFormat(lines: string[]): ParsedTransaction[] {
+    const transactions: ParsedTransaction[] = [];
+    let i = 0;
+
+    const datePattern = /^\d{2}\/\d{2}\/\d{4}$/;
+
+    while (i < lines.length) {
+        const line = lines[i];
+
+        if (datePattern.test(line)) {
+            const dateStr = line;
+
+            if (i + 1 < lines.length) {
+                const dataLine = lines[i + 1];
+                const timeMatch = dataLine.match(/^(\d{2}:\d{2}:\d{2})\s+(.+)/);
+
+                if (timeMatch) {
+                    const timeStr = timeMatch[1];
+                    const content = timeMatch[2];
+
+                    const moneyRegex = /(?:-\s)?R\$\s*[\d.,]+/g;
+                    const matches = content.match(moneyRegex);
+
+                    if (matches && matches.length >= 1) {
+                        const firstMoneyIndex = content.indexOf(matches[0]);
+                        const description = content.substring(0, firstMoneyIndex).trim();
+
+                        if (description.length > 0) {
+                            const { amount, type } = parseAmount(matches[0]);
+                            const { date, time, month } = parseDateTime(dateStr, timeStr);
+
+                            let balance: number | undefined;
+                            if (matches[1]) {
+                                balance = parseAmount(matches[1]).amount;
+                            }
+
+                            const transaction: ParsedTransaction = {
+                                date,
+                                time,
+                                description: description.replace(/ -$/, ''),
+                                amount,
+                                type,
+                                balance,
+                                category: inferCategory(description),
+                                external_id: '',
+                                bank: 'picpay',
+                                month
+                            };
+
+                            transaction.external_id = generateExternalId(transaction);
+                            transactions.push(transaction);
+                        }
+                    }
+
+                    i += 2;
+                    continue;
+                }
+            }
+        }
+        i++;
+    }
+
+    return transactions;
+}
+
+// ==================== PARSER FORMATO NOVO ====================
+
+const MONTH_PT: Record<string, string> = {
+    'janeiro': '01', 'fevereiro': '02', 'março': '03', 'abril': '04',
+    'maio': '05', 'junho': '06', 'julho': '07', 'agosto': '08',
+    'setembro': '09', 'outubro': '10', 'novembro': '11', 'dezembro': '12'
+};
+
+/**
+ * Converte "13 de fevereiro 2026" → "2026-02-13" (ou null se inválido)
+ */
+function parseDayHeader(line: string): string | null {
+    const match = line.match(/(\d{1,2})\s+de\s+(\w+)\s+(\d{4})/i);
+    if (!match) return null;
+    const day = match[1].padStart(2, '0');
+    const month = MONTH_PT[match[2].toLowerCase()];
+    const year = match[3];
+    if (!month) return null;
+    return `${year}-${month}-${day}`;
+}
+
+function parseNewFormat(lines: string[]): ParsedTransaction[] {
+    const transactions: ParsedTransaction[] = [];
+
+    // Padrões de linha que devem ser ignorados
+    const SKIP = [
+        /^Hora\b/,
+        /^Saldo ao final do dia/,
+        /^Documento emitido em/,
+        /^Per[ií]odo/,
+        /^Extrato de conta/,
+        /^CPF:/,
+        /^Saldo final do per[ií]odo/,
+        /^\d{1,2}\/\d{2}\/\d{4}\s+às/,  // "01/03/2026 às 11:49"
+    ];
+
+    const TX_LINE = /^(\d{2}:\d{2})\s+(Pix enviado|Pix recebido)\s*(.*)/;
+    const DAY_HEADER = /\d{1,2}\s+de\s+\w+\s+\d{4}/i;
+    const MONEY = /([+−\-]\s*R\$\s*[\d.,]+)/;
+
+    let currentDate: string | null = null;
+    let i = 0;
+
+    while (i < lines.length) {
+        const line = lines[i];
+
+        // Detectar cabeçalho de dia (pode ter "Saldo ao final do dia" na mesma linha)
+        const dateStr = parseDayHeader(line);
+        if (dateStr) {
+            currentDate = dateStr;
+            i++;
+            continue;
+        }
+
+        // Pular linhas de ruído
+        if (SKIP.some(p => p.test(line))) {
+            i++;
+            continue;
+        }
+
+        // Detectar linha de transação
+        const txMatch = line.match(TX_LINE);
+        if (txMatch && currentDate) {
+            const time = txMatch[1] + ':00';
+            const pixType = txMatch[2]; // "Pix enviado" | "Pix recebido"
+            let content = txMatch[3] ?? '';
+
+            // Coletar linhas de continuação (nome que transborda para a próxima linha)
+            let j = i + 1;
+            while (j < lines.length) {
+                const next = lines[j];
+                // Para se a próxima linha é uma nova transação, cabeçalho de dia ou ruído
+                if (TX_LINE.test(next) || DAY_HEADER.test(next) || SKIP.some(p => p.test(next))) {
+                    break;
+                }
+                content += ' ' + next;
+                j++;
+            }
+
+            // Extrair valor monetário
+            const moneyMatch = content.match(MONEY);
+            const valueStr = moneyMatch ? moneyMatch[1] : '';
+            let { amount } = valueStr ? parseAmount(valueStr) : { amount: 0 };
+
+            // Tipo determinado pelo "Pix recebido/enviado" — mais confiável que o sinal
+            const type: 'CREDIT' | 'DEBIT' = pixType === 'Pix recebido' ? 'CREDIT' : 'DEBIT';
+            if (type === 'DEBIT' && amount > 0) amount = -amount;
+            if (type === 'CREDIT' && amount < 0) amount = Math.abs(amount);
+
+            // Extrair forma de pagamento
+            const paymentMethod = content.includes('Com saldo') ? 'Com saldo' : undefined;
+
+            // Extrair descrição: remover valor monetário e forma de pagamento
+            const description = content
+                .replace(MONEY, '')
+                .replace(/\bCom saldo\b/gi, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            const month = currentDate.substring(0, 7);
+
+            const transaction: ParsedTransaction = {
+                date: currentDate,
+                time,
+                description,
+                amount,
+                type,
+                category: 'Pix',
+                external_id: '',
+                bank: 'picpay',
+                month,
+                ...(paymentMethod ? { payment_method: paymentMethod } : {})
+            };
+
+            transaction.external_id = generateExternalId(transaction);
+            transactions.push(transaction);
+
+            i = j;
+            continue;
+        }
+
+        i++;
+    }
+
+    return transactions;
+}
+
+// ==================== PARSER PRINCIPAL ====================
+
 export async function parsePicPayPDF(pdfBuffer: Buffer): Promise<ParsedTransaction[]> {
-    console.log('Starting PicPay PDF parsing...');
+    console.log('[PicPay] Iniciando parse do PDF...');
 
     const _req = createRequire(import.meta.url);
     const pdfParseModule = _req('pdf-parse');
     const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
     let parser: any = null;
+
     try {
         parser = new PDFParse({ data: pdfBuffer });
         const data = await parser.getText();
         const text = data.text;
 
-        await parser.destroy(); // Important cleanup
+        await parser.destroy();
 
-        const lines = text.split('\n').map((line: string) => line.trim()).filter((line: string) => line.length > 0);
+        const format = detectFormat(text);
+        console.log(`[PicPay] Formato detectado: ${format}`);
 
-        console.log(`Extracted ${lines.length} lines from PDF`);
+        const lines = text
+            .split('\n')
+            .map((line: string) => line.trim())
+            .filter((line: string) => line.length > 0);
 
-        const transactions: ParsedTransaction[] = [];
-        let i = 0;
+        console.log(`[PicPay] Linhas extraídas: ${lines.length}`);
 
-        // Padrões de regex
-        const datePattern = /^\d{2}\/\d{2}\/\d{4}$/;
-        const timePattern = /^\d{2}:\d{2}:\d{2}$/;
+        let transactions: ParsedTransaction[];
 
-        while (i < lines.length) {
-            const line = lines[i];
-
-            // Procurar por data (Ex: 01/01/2026)
-            if (datePattern.test(line)) {
-                const dateStr = line;
-
-                // Próxima linha deve conter Hora + Descrição + Valores
-                // Ex: "19:42:46 Pix Enviado - R$ 20,00 R$ 369,28 R$ 369,28"
-                if (i + 1 < lines.length) {
-                    const dataLine = lines[i + 1];
-
-                    // Checa se começa com horário
-                    const timeMatch = dataLine.match(/^(\d{2}:\d{2}:\d{2})\s+(.+)/);
-
-                    if (timeMatch) {
-                        const timeStr = timeMatch[1];
-                        const content = timeMatch[2]; // "Pix Enviado - R$ 20,00 R$ 369,28 R$ 369,28"
-
-                        // Encontrar valores monetários
-                        // Captura "- R$ 10,00" ou "R$ 10,00"
-                        const moneyRegex = /(?:-\s)?R\$\s*[\d.,]+/g;
-                        const matches = content.match(moneyRegex);
-
-                        if (matches && matches.length >= 1) {
-                            // A descrição é tudo antes do primeiro match de dinheiro
-                            const firstMoneyIndex = content.indexOf(matches[0]);
-                            const description = content.substring(0, firstMoneyIndex).trim();
-
-                            // O resto pode ser traços "-" indicando sem saldo
-                            // Mas já temos o que importa
-
-                            if (description.length > 0) {
-                                // Parse valor
-                                // Se tiver "- R$ ...", é débito
-                                const { amount, type } = parseAmount(matches[0]);
-
-                                // Parse data/hora
-                                const { date, time, month } = parseDateTime(dateStr, timeStr);
-
-                                // Parse saldos
-                                let balance: number | undefined;
-
-                                if (matches[1]) {
-                                    balance = parseAmount(matches[1]).amount;
-                                }
-
-                                const transaction: ParsedTransaction = {
-                                    date,
-                                    time,
-                                    description: description.replace(/ -$/, ''), // Remove traço final se houver
-                                    amount,
-                                    type,
-                                    balance,
-                                    category: inferCategory(description),
-                                    external_id: '',
-                                    bank: 'picpay',
-                                    month
-                                };
-
-                                transaction.external_id = generateExternalId(transaction);
-                                transactions.push(transaction);
-                            }
-                        }
-
-                        i += 2; // Pula Data e DataLine
-                        continue;
-                    }
-                }
-            }
-            i++;
+        if (format === 'new') {
+            transactions = parseNewFormat(lines);
+        } else if (format === 'old') {
+            transactions = parseOldFormat(lines);
+        } else {
+            console.error('[PicPay] Formato de extrato não reconhecido. Nenhuma transação extraída.');
+            return [];
         }
 
-        console.log(`Successfully parsed ${transactions.length} transactions`);
+        console.log(`[PicPay] Transações parseadas: ${transactions.length}`);
 
         // Ordenar por data/hora (mais recente primeiro)
         transactions.sort((a, b) => {
-            const dateTimeA = new Date(`${a.date}T${a.time}`);
-            const dateTimeB = new Date(`${b.date}T${b.time}`);
-            return dateTimeB.getTime() - dateTimeA.getTime();
+            const dtA = new Date(`${a.date}T${a.time}`).getTime();
+            const dtB = new Date(`${b.date}T${b.time}`).getTime();
+            return dtB - dtA;
         });
 
         return transactions;
 
     } catch (error) {
-        console.error('Error parsing PicPay PDF:', error);
+        console.error('[PicPay] Erro ao parsear PDF:', error);
         throw new Error(`Failed to parse PicPay PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
 }
 
-/**
- * Agrupar transações por mês
- */
+// ==================== UTILITÁRIOS EXPORTADOS ====================
+
 export function groupByMonth(transactions: ParsedTransaction[]): Record<string, ParsedTransaction[]> {
     return transactions.reduce((acc, transaction) => {
         const month = transaction.month;
-        if (!acc[month]) {
-            acc[month] = [];
-        }
+        if (!acc[month]) acc[month] = [];
         acc[month].push(transaction);
         return acc;
     }, {} as Record<string, ParsedTransaction[]>);
 }
 
-/**
- * Validar transação parseada
- */
 export function validateTransaction(transaction: ParsedTransaction): boolean {
     if (!transaction.date || !transaction.time || !transaction.description) {
-        console.error('Missing required fields:', transaction);
+        console.error('[PicPay] Campos obrigatórios ausentes:', transaction);
         return false;
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(transaction.date)) {
-        console.error('Invalid date format:', transaction.date);
+        console.error('[PicPay] Formato de data inválido:', transaction.date);
         return false;
     }
 
     if (isNaN(transaction.amount) || transaction.amount === 0) {
-        console.error('Invalid amount:', transaction.amount);
+        console.error('[PicPay] Valor inválido:', transaction.amount);
         return false;
     }
 

@@ -6,10 +6,27 @@ import { parseInterCSV } from '@/lib/api-logic/parse-inter';
 import { parsePluxeePDF } from '@/lib/api-logic/parse-pluxee';
 import { parseBBPDF } from '@/lib/api-logic/parse-bb';
 import { parseCaixaPDF } from '@/lib/api-logic/parse-caixa';
+import { parseOFX } from '@/lib/api-logic/parse-ofx';
+import { detectBank, type SupportedBank } from '@/lib/api-logic/detect-bank';
 import { supabase, createAuthClient } from '@/lib/api-logic/supabase-admin';
 
-// Force Node.js runtime for pdf-parse compatibility
 export const runtime = 'nodejs';
+
+const DEFAULT_USER_ID = process.env.DEFAULT_USER_ID ?? '';
+
+// Parsers para PDFs (recebem Buffer)
+const PDF_PARSERS: Partial<Record<SupportedBank, (buf: Buffer) => Promise<any[]>>> = {
+    picpay: parsePicPayPDF,
+    pluxee: parsePluxeePDF,
+    bb:     parseBBPDF,
+    caixa:  parseCaixaPDF,
+};
+
+// Parsers para CSVs (recebem string)
+const CSV_PARSERS: Partial<Record<SupportedBank, (content: string) => any[]>> = {
+    nubank: parseNubankCSV,
+    inter:  parseInterCSV,
+};
 
 export async function POST(req: NextRequest) {
     try {
@@ -24,130 +41,153 @@ export async function POST(req: NextRequest) {
         const arrayBuffer = await file.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
 
-        // Parse transactions based on file type
-        let transactions;
-        let detectedBank: string;
+        let transactions: any[];
+        let detectedBank: SupportedBank;
 
-        if (filename.includes('nubank') || (filename.endsWith('.csv') && !filename.includes('inter') && !filename.includes('extrato'))) {
+        // ── CSV ──────────────────────────────────────────────────────────────
+        if (filename.endsWith('.csv')) {
             const content = buffer.toString('utf-8');
-            transactions = parseNubankCSV(content);
-            detectedBank = 'nubank';
-        } else if (filename.endsWith('.csv') && (filename.includes('inter') || filename.includes('extrato-'))) {
-            const content = buffer.toString('utf-8');
-            transactions = parseInterCSV(content);
-            detectedBank = 'inter';
-        } else if (filename.endsWith('.pdf')) {
+
+            detectedBank = detectBank(content);
+
+            if (detectedBank === 'unknown' || !CSV_PARSERS[detectedBank]) {
+                return NextResponse.json({
+                    error: 'bank_not_detected',
+                    message: 'Não conseguimos identificar o banco deste arquivo CSV. Certifique-se de que é um extrato exportado diretamente pelo Nubank ou Inter.',
+                }, { status: 422 });
+            }
+
             try {
-                if (filename.includes('pluxee') || filename.includes('multibeneficio')) {
-                    transactions = await parsePluxeePDF(buffer);
-                    detectedBank = 'pluxee';
-                } else if (filename.includes('picpay')) {
-                    transactions = await parsePicPayPDF(buffer);
-                    detectedBank = 'picpay';
-                } else if (
-                    filename.includes('bb') ||
-                    filename.includes('banco_brasil') ||
-                    filename.includes('banco-brasil') ||
-                    filename.includes('bancobrasil') ||
-                    filename.includes('banco do brasil') ||
-                    filename.includes('banco brasil')
-                ) {
-                    transactions = await parseBBPDF(buffer);
-                    detectedBank = 'bb';
-                } else if (
-                    filename.includes('caixa') ||
-                    filename.includes('cef') ||
-                    filename.includes('caixa_economica') ||
-                    filename.includes('caixa-economica')
-                ) {
-                    transactions = await parseCaixaPDF(buffer);
-                    detectedBank = 'caixa';
-                } else {
-                    // Content-based detection fallback
-                    let content = '';
-                    try {
-                        const _req = createRequire(import.meta.url);
-                        const pdfMod = _req('pdf-parse');
-                        const PDFParseClass = pdfMod.PDFParse || pdfMod;
-                        const parser = new PDFParseClass({ data: buffer });
-                        const pdfData = await parser.getText();
-                        content = pdfData.text;
-                        await parser.destroy().catch(() => {});
-                    } catch { /* ignore — content remains '' */ }
-
-                    if (content.includes('Extrato de Conta Corrente') || content.includes('Ag. origem') || content.includes('Banco do Brasil')) {
-                        transactions = await parseBBPDF(buffer);
-                        detectedBank = 'bb';
-                    } else if (
-                        content.includes('Extrato por período') ||
-                        content.includes('CAIXA ECONOMICA FEDERAL') ||
-                        (content.toUpperCase().includes('CAIXA') && content.includes('Histórico/Complemento'))
-                    ) {
-                        transactions = await parseCaixaPDF(buffer);
-                        detectedBank = 'caixa';
-                    } else if (content.includes('PicPay') || content.includes('picpay')) {
-                        transactions = await parsePicPayPDF(buffer);
-                        detectedBank = 'picpay';
-                    } else if (content.includes('Multibenefícios') || content.includes('Multibenef') || content.includes('Pluxee')) {
-                        transactions = await parsePluxeePDF(buffer);
-                        detectedBank = 'pluxee';
-                    } else {
-                        return NextResponse.json({
-                            error: 'Banco não reconhecido',
-                            details: 'Não foi possível identificar o banco pelo conteúdo do PDF. Renomeie o arquivo incluindo o nome do banco (ex: picpay_extrato.pdf, bb_extrato.pdf).'
-                        }, { status: 400 });
-                    }
-                }
+                transactions = CSV_PARSERS[detectedBank]!(content);
             } catch (err: any) {
-                console.error('Generic PDF parse error:', err);
+                console.error(`[import] Erro no parser CSV de ${detectedBank}:`, err);
                 return NextResponse.json({
                     error: 'Erro ao processar arquivo',
-                    details: err.message || 'Erro durante a extração do PDF'
+                    message: err.message || 'Formato CSV inválido ou incompatível.',
+                }, { status: 422 });
+            }
+
+        // ── PDF ──────────────────────────────────────────────────────────────
+        } else if (filename.endsWith('.pdf')) {
+            let extractedText = '';
+            try {
+                const _req = createRequire(import.meta.url);
+                const pdfParseModule = _req('pdf-parse');
+                const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
+                try {
+                    // pdf-parse v2: class API
+                    const parser = new PDFParse({ data: buffer });
+                    const data = await parser.getText();
+                    extractedText = data.text;
+                    await parser.destroy().catch(() => {});
+                } catch {
+                    // pdf-parse v1: function API fallback
+                    const data = await pdfParseModule(buffer);
+                    extractedText = data.text;
+                }
+            } catch (err: any) {
+                console.error('[import] Falha ao extrair texto do PDF:', err);
+                return NextResponse.json({
+                    error: 'Erro ao processar arquivo',
+                    message: 'Não foi possível ler o conteúdo do PDF. O arquivo pode estar corrompido ou protegido por senha.',
                 }, { status: 500 });
             }
+
+            detectedBank = detectBank(extractedText);
+
+            if (detectedBank === 'unknown') {
+                return NextResponse.json({
+                    error: 'bank_not_detected',
+                    message: 'Não conseguimos identificar o banco deste extrato PDF. Verifique se é um extrato oficial de um dos bancos suportados: PicPay, Pluxee, Banco do Brasil ou Caixa Econômica Federal.',
+                }, { status: 422 });
+            }
+
+            const pdfParser = PDF_PARSERS[detectedBank];
+            if (!pdfParser) {
+                return NextResponse.json({
+                    error: 'bank_not_detected',
+                    message: `O banco detectado (${detectedBank}) não possui suporte a importação via PDF.`,
+                }, { status: 422 });
+            }
+
+            try {
+                transactions = await pdfParser(buffer);
+            } catch (err: any) {
+                console.error(`[import] Erro no parser PDF de ${detectedBank}:`, err);
+                return NextResponse.json({
+                    error: 'Erro ao processar arquivo',
+                    message: err.message || 'Falha ao extrair transações do PDF.',
+                }, { status: 500 });
+            }
+
+        // ── OFX / QFX ────────────────────────────────────────────────────────
+        } else if (filename.endsWith('.ofx') || filename.endsWith('.qfx')) {
+            const content = buffer.toString('utf-8');
+
+            if (!content.includes('<OFX>') && !content.includes('<STMTTRN>')) {
+                return NextResponse.json({
+                    error: 'bank_not_detected',
+                    message: 'O arquivo não parece ser um OFX válido. Verifique se foi exportado corretamente pelo seu banco.',
+                }, { status: 422 });
+            }
+
+            try {
+                transactions = parseOFX(content);
+            } catch (err: any) {
+                console.error('[import] Erro no parser OFX:', err);
+                return NextResponse.json({
+                    error: 'Erro ao processar arquivo',
+                    message: err.message || 'Falha ao extrair transações do OFX.',
+                }, { status: 500 });
+            }
+
+            detectedBank = (transactions[0]?.bank as SupportedBank) ?? 'ofx';
+
+        // ── Formato não suportado ─────────────────────────────────────────────
         } else {
             return NextResponse.json({
                 error: 'Formato não suportado.',
-                details: 'Formatos aceitos: Nubank (CSV), Inter (CSV), PicPay (PDF), Pluxee (PDF), Banco do Brasil (PDF), Caixa Econômica Federal (PDF).'
+                message: 'Formatos aceitos: Nubank/Inter (CSV), PicPay/Pluxee/BB/Caixa (PDF), qualquer banco (OFX/QFX).',
             }, { status: 400 });
         }
 
-        // Get user authentication
+        // ── Validação: ao menos 1 transação ──────────────────────────────────
+        if (!transactions || transactions.length === 0) {
+            return NextResponse.json({
+                error: 'no_transactions',
+                message: 'Nenhuma transação foi encontrada neste arquivo. Verifique se é um extrato bancário válido.',
+            }, { status: 422 });
+        }
+
+        // ── Autenticação ──────────────────────────────────────────────────────
         const authHeader = req.headers.get('authorization');
         let userId: string;
-        let token: string | undefined;
+        let userSupabase: ReturnType<typeof createAuthClient> | typeof supabase;
 
         if (authHeader) {
-            token = authHeader.replace('Bearer ', '');
+            const token = authHeader.replace('Bearer ', '');
             const { data: { user }, error: authError } = await supabase.auth.getUser(token);
             if (authError || !user) {
                 return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
             }
             userId = user.id;
+            userSupabase = createAuthClient(token);
         } else {
             if (process.env.NODE_ENV === 'production') {
                 return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
             }
-            // Modo de desenvolvimento: usa ou cria usuário padrão
-            const DEFAULT_USER_ID = '00000000-0000-0000-0000-000000000001';
-
-            // Verifica se existe pelo menos uma conta no sistema
             const { data: existingAccounts } = await supabase
                 .from('accounts')
                 .select('user_id')
                 .limit(1);
 
-            if (existingAccounts && existingAccounts.length > 0) {
-                // Usa o primeiro usuário existente
-                userId = existingAccounts[0].user_id;
-            } else {
-                userId = DEFAULT_USER_ID;
-            }
+            userId = existingAccounts && existingAccounts.length > 0
+                ? existingAccounts[0].user_id
+                : DEFAULT_USER_ID;
+            userSupabase = supabase;
         }
 
-        const userSupabase = token ? createAuthClient(token) : supabase;
-
-        // Find or create account
+        // ── Conta ─────────────────────────────────────────────────────────────
         let { data: account } = await userSupabase
             .from('accounts')
             .select('*')
@@ -166,71 +206,55 @@ export async function POST(req: NextRequest) {
             account = newAccount;
         }
 
-        // Prepare bulk insert with all transactions
-        const transactionsToInsert = transactions.map((t: any) => {
-            const bank = t.bank || detectedBank.toLowerCase();
-            const month = t.month || t.date.substring(0, 7);
+        // ── Inserção em bulk ──────────────────────────────────────────────────
+        const transactionsToInsert = transactions.map((t: any) => ({
+            account_id:             account!.id,
+            user_id:                userId,
+            date:                   t.date,
+            month:                  t.month || t.date.substring(0, 7),
+            bank:                   t.bank || detectedBank,
+            description:            t.description,
+            amount:                 t.amount,
+            type:                   t.type,
+            counterparty_name:      t.counterparty_name,
+            counterparty_document:  t.counterparty_document,
+            counterparty_bank:      t.counterparty_bank,
+            category:               t.category,
+            is_internal_transfer:   t.is_internal_transfer,
+            external_id:            `${account!.id}_${t.external_id || `${t.date}-${t.description}-${t.amount}`}`,
+        }));
 
-            return {
-                account_id: account!.id,
-                user_id: userId,
-                date: t.date,
-                month,
-                bank,
-                description: t.description,
-                amount: t.amount,
-                type: t.type,
-                counterparty_name: t.counterparty_name,
-                counterparty_document: t.counterparty_document,
-                counterparty_bank: t.counterparty_bank,
-                category: t.category,
-                is_internal_transfer: t.is_internal_transfer,
-                // Escopo o external_id pela account_id para permitir que o mesmo extrato
-                // seja importado em contas diferentes sem ser bloqueado como duplicata.
-                external_id: `${account!.id}_${t.external_id || `${t.date}-${t.description}-${t.amount}`}`,
-            };
-        });
-
-        // BULK INSERT with duplicate handling
         const { data: inserted, error: insertError } = await userSupabase
             .from('transactions')
             .upsert(transactionsToInsert, {
                 onConflict: 'external_id',
-                ignoreDuplicates: true
+                ignoreDuplicates: true,
             })
             .select();
 
         if (insertError) {
-            console.error('Erro no bulk insert:', insertError);
+            console.error('[import] Erro no bulk insert:', insertError);
             throw new Error(`Erro ao salvar transações: ${insertError.message}`);
         }
 
-        const insertedCount = inserted?.length || 0;
+        const insertedCount  = inserted?.length ?? 0;
         const duplicateCount = transactions.length - insertedCount;
 
-        // Invalidate AI cache after import (ensures fresh analysis)
-        if (insertedCount > 0) {
-            try {
-                await userSupabase.from('ai_cache').delete().neq('id', '00000000-0000-0000-0000-000000000000');
-            } catch {
-                // Silent fail — cache will naturally expire in 1 day
-            }
-        }
-
         return NextResponse.json({
-            success: true,
-            account: detectedBank,
-            total: transactions.length,
-            inserted: insertedCount,
+            success:    true,
+            bank:       detectedBank,
+            account:    detectedBank,
+            total:      transactions.length,
+            inserted:   insertedCount,
             duplicates: duplicateCount,
-            message: `${insertedCount} transações importadas${duplicateCount > 0 ? `, ${duplicateCount} duplicadas ignoradas` : ''}.`,
+            message:    `${insertedCount} transações importadas${duplicateCount > 0 ? `, ${duplicateCount} duplicadas ignoradas` : ''}.`,
         });
 
     } catch (error: any) {
-        console.error('Erro ao processar arquivo:', error);
+        console.error('[import] Erro inesperado:', error);
         return NextResponse.json({
             error: 'Erro ao processar arquivo',
-            details: error.message
+            message: error.message,
         }, { status: 500 });
     }
 }

@@ -27,7 +27,11 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
             return NextResponse.json({ error: 'Bank name is required' }, { status: 400 });
         }
 
-        const bankName = decodeURIComponent(name).toLowerCase();
+        // Normaliza: remove acentos e converte para minúsculas (ex: "Itaú" → "itau")
+        const bankName = decodeURIComponent(name)
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
 
         // Step 1: Find the account(s) for this bank + user
         const { data: accounts, error: accErr } = await supabase
