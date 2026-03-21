@@ -77,23 +77,28 @@ export async function POST(req: NextRequest) {
                 try {
                     // pdf-parse v2: class API
                     const parser = new PDFParse({ data: buffer });
-                    const data = await parser.getText();
-                    extractedText = data.text;
+                    const raw = await parser.getText();
+                    // getText() may return string or { text: string } depending on version
+                    extractedText = typeof raw === 'string' ? raw : (raw?.text ?? '');
                     await parser.destroy().catch(() => {});
                 } catch {
                     // pdf-parse v1: function API fallback
-                    const data = await pdfParseModule(buffer);
-                    extractedText = data.text;
+                    if (typeof pdfParseModule === 'function') {
+                        const data = await pdfParseModule(buffer);
+                        extractedText = typeof data === 'string' ? data : (data?.text ?? '');
+                    }
                 }
             } catch (err: any) {
-                console.error('[import] Falha ao extrair texto do PDF:', err);
-                return NextResponse.json({
-                    error: 'Erro ao processar arquivo',
-                    message: 'Não foi possível ler o conteúdo do PDF. O arquivo pode estar corrompido ou protegido por senha.',
-                }, { status: 500 });
+                // Extraction for detection failed — log and continue with 'unknown'
+                // The individual parsers will do their own extraction and give a precise error
+                console.error('[import] PDF text extraction for detection failed:', err);
             }
 
-            detectedBank = detectBank(extractedText);
+            try {
+                detectedBank = detectBank(extractedText);
+            } catch {
+                detectedBank = 'unknown';
+            }
 
             if (detectedBank === 'unknown') {
                 return NextResponse.json({

@@ -207,6 +207,7 @@ export function ConversationSidebar({
                     </button>
                 ) : (
                     <button
+                        id="chat-deep-dive"
                         onClick={onProfileDeepDiveClick}
                         className="flex items-center gap-3 w-full p-2.5 rounded-xl text-gray-500 hover:text-[#8B5CF6] hover:bg-[#8B5CF6]/10 transition-all text-sm font-bold"
                     >

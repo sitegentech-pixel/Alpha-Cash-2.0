@@ -410,7 +410,7 @@ export function ChatPage({ isOpen, onClose, onProfileDeepDiveClick }: ChatPagePr
     return (
         <div className="fixed inset-0 bg-white z-[60] flex flex-col md:flex-row animate-in fade-in duration-300 overflow-hidden text-gray-900">
             {/* Sidebar */}
-            <div className={`${isSidebarOpen ? 'flex w-full md:w-auto' : 'hidden md:flex md:w-auto'} md:relative h-full z-20 shrink-0`}>
+            <div id="chat-sidebar" className={`${isSidebarOpen ? 'flex w-full md:w-auto' : 'hidden md:flex md:w-auto'} md:relative h-full z-20 shrink-0`}>
                 <ConversationSidebar
                     isOpen={true} // Always open internally if wrapper is flexible
                     conversations={conversations}
@@ -456,6 +456,7 @@ export function ChatPage({ isOpen, onClose, onProfileDeepDiveClick }: ChatPagePr
                     onSave={handleSaveChatSettings}
                 />
             )}
+
         </div>
     );
 }

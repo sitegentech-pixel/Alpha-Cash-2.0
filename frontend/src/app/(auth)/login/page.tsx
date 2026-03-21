@@ -35,7 +35,8 @@ export default function LoginPage() {
                     .eq('user_id', data.user.id);
             }
 
-            router.push('/dashboard');
+            // Hard redirect: forces full page load so middleware sees the new session cookie
+            window.location.href = '/dashboard';
 
         } catch (error: any) {
             setError(error.message || 'Erro ao fazer login');

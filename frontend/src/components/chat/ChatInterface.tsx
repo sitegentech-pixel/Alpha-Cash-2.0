@@ -158,6 +158,7 @@ export function ChatInterface({
                     <div className="hidden md:block w-px h-6 bg-gray-200 mx-1 lg:mx-2 shrink-0"></div>
 
                     <div
+                        id="chat-personalities"
                         className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full transition-all bg-gray-50 border border-gray-100 cursor-pointer hover:bg-gray-100 min-w-0"
                         onClick={onOpenPersonalitySelector}
                     >

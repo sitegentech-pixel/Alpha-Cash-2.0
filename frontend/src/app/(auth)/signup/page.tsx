@@ -49,7 +49,8 @@ export default function SignupPage() {
             setSuccess(true);
 
             setTimeout(() => {
-                router.push('/dashboard');
+                // Hard redirect: forces full page load so middleware sees the new session cookie
+                window.location.href = '/dashboard';
             }, 1500);
 
         } catch (error: any) {

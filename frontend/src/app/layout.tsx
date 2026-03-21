@@ -83,6 +83,7 @@ export const metadata: Metadata = {
 };
 
 import { AutoLogoutProvider } from "@/hooks/useAutoLogout";
+import { GuidedTour } from "@/components/GuidedTour";
 
 export default function RootLayout({
   children,
@@ -96,6 +97,7 @@ export default function RootLayout({
       >
         <AutoLogoutProvider>
           {children}
+          <GuidedTour />
         </AutoLogoutProvider>
       </body>
     </html>

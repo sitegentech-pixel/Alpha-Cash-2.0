@@ -248,6 +248,7 @@ export default function BeneficiariesPage() {
                 </div>
 
                 <button
+                    id="btn-beneficiary-extract"
                     onClick={handleExtract}
                     disabled={extracting}
                     className="flex items-center justify-center gap-2 bg-[#8B5CF6] text-white px-6 py-2.5 md:py-2 rounded-full font-medium shadow-[0_4px_14px_rgba(139,92,246,0.3)] hover:bg-[#7C3AED] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed text-sm"
@@ -263,7 +264,7 @@ export default function BeneficiariesPage() {
             </div>
 
             {/* KPI Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div id="beneficiaries-stats" className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 <StatCard 
                     icon={Users} 
                     label="TOTAL" 
@@ -434,6 +435,7 @@ export default function BeneficiariesPage() {
                     }}
                 />
             )}
+
         </main>
     );
 }
