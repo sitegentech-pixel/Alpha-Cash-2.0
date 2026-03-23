@@ -106,10 +106,18 @@ function inferCategory(description: string): string {
 
 /**
  * Detecta o formato do extrato PicPay pelo texto extraído do PDF.
- * Novo formato contém "Saldo ao final do dia".
+ *
+ * Formato NOVO: contém "Saldo ao final do dia" (cabeçalho por grupo de dia).
+ *   Valores: −R$ 600,00 / +R$ 600,00 | Data vem do cabeçalho "DD de mês YYYY"
+ *
+ * Formato ANTIGO: contém "Descrição das Movimentações" / "Saldo Sacável".
+ *   Valores: "- R$ 20,00" (débito) / "R$ 20,00" (crédito) | Data: "DD/MM/YYYY"
  */
 function detectFormat(text: string): 'old' | 'new' {
-    return text.includes('Saldo ao final do dia') ? 'new' : 'old';
+    if (text.includes('Saldo ao final do dia')) return 'new';
+    // Marcadores do formato antigo como confirmação (fallback é 'old')
+    // Ex: "Descrição das Movimentações", "Saldo Sacável", "MOVIMENTAÇÕES"
+    return 'old';
 }
 
 // ==================== PARSER FORMATO ANTIGO ====================

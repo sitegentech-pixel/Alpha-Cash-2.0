@@ -52,8 +52,21 @@ export function detectBank(rawText: string): SupportedBank {
     return 'nubank'
 
   // ── PDF: Pluxee / Sodexo ─────────────────────────────────────────────────
-  if (t.includes('pluxee') || t.includes('sodexo') || t.includes('multibeneficio') || t.includes('multibenef'))
-    return 'pluxee'
+  // Baseado no texto real extraído de PDFs Pluxee:
+  // - "Extrato Multibenefícios" → normalizado: "extrato multibeneficios"
+  // - "Saldo total das carteiras" — linha de resumo do extrato
+  // - "DISPONIBILIZACAO DE BENEFICIO ONLINE" — crédito recorrente
+  // - "Compra no Alimentação" / "Compra no Refeição" — débitos comuns
+  if (
+    t.includes('pluxee') ||
+    t.includes('sodexo') ||
+    t.includes('multibeneficios') ||
+    t.includes('multibenef') ||
+    t.includes('saldo total das carteiras') ||
+    t.includes('disponibilizacao de beneficio') ||
+    t.includes('compra no alimentacao') ||
+    t.includes('compra no refeicao')
+  ) return 'pluxee'
 
   // ── PDF: Inter ───────────────────────────────────────────────────────────
   if (t.includes('banco inter') || t.includes('00.416.968') || t.includes('bancointer'))
