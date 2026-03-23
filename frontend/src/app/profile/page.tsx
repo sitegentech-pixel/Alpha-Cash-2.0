@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { User, Sparkles, Loader2, Save, History, Edit3, X, CheckCircle2, ArrowLeft, Brain, Clock } from 'lucide-react';
+import { User, Sparkles, Loader2, Save, History, Edit3, X, CheckCircle2, ArrowLeft, Brain, Clock, Mail, LogOut } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '@/lib/hooks/use-auth';
+import { supabase } from '@/lib/supabase';
 
 interface UserProfile {
     user_id: string;
@@ -22,6 +24,7 @@ interface AIQuestion {
 
 export default function ProfilePage() {
     const router = useRouter();
+    const { user } = useAuth();
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [history, setHistory] = useState<AIQuestion[]>([]);
     const [loading, setLoading] = useState(true);
@@ -37,7 +40,8 @@ export default function ProfilePage() {
 
     useEffect(() => {
         fetchData();
-    }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user]);
 
     const fetchData = async () => {
         setLoading(true);
@@ -50,7 +54,10 @@ export default function ProfilePage() {
             if (profileRes.ok) {
                 const data = await profileRes.json();
                 setProfile(data.profile);
-                setName(data.profile?.full_name || '');
+                // Use profile name, or fall back to auth user metadata (set on signup)
+                const profileName = data.profile?.full_name || '';
+                const authName = user?.user_metadata?.full_name || user?.user_metadata?.name || '';
+                setName(profileName || authName);
             }
 
             if (historyRes.ok) {
@@ -111,6 +118,11 @@ export default function ProfilePage() {
         setEditAnswer(question.answer || '');
     };
 
+    const handleSignOut = async () => {
+        await supabase.auth.signOut();
+        router.push('/login');
+    };
+
     return (
         <main className="min-h-screen bg-[#F5F5F7] px-4 md:px-6 lg:px-8 py-6">
             {/* Topbar */}
@@ -142,14 +154,37 @@ export default function ProfilePage() {
                     <div className="lg:col-span-1 space-y-6 flex flex-col">
                         {/* Card Pessoal */}
                         <section className="bg-white rounded-2xl shadow-sm p-6 order-1">
-                            <div className="flex items-center gap-3 mb-6">
-                                <div className="bg-[#EDE9FE] text-[#8B5CF6] rounded-xl p-2 w-fit">
-                                    <User size={20} />
+                            <div className="flex items-center justify-between gap-3 mb-6">
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-[#EDE9FE] text-[#8B5CF6] rounded-xl p-2 w-fit">
+                                        <User size={20} />
+                                    </div>
+                                    <h2 className="font-semibold text-[#1A1A2E]">Pessoal</h2>
                                 </div>
-                                <h2 className="font-semibold text-[#1A1A2E]">Pessoal</h2>
+                                <button
+                                    onClick={handleSignOut}
+                                    title="Trocar de conta"
+                                    className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-red-500 transition-colors font-medium"
+                                >
+                                    <LogOut size={14} />
+                                    Trocar de conta
+                                </button>
                             </div>
 
-                            <div className="space-y-6">
+                            <div className="space-y-4">
+                                {/* Email (read-only) */}
+                                <div>
+                                    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
+                                        E-mail
+                                    </label>
+                                    <div className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
+                                        <Mail size={14} className="text-gray-400 shrink-0" />
+                                        <span className="text-sm text-gray-500 truncate">
+                                            {user?.email || '—'}
+                                        </span>
+                                    </div>
+                                </div>
+
                                 <div>
                                     <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 block">
                                         Como devemos te chamar?
