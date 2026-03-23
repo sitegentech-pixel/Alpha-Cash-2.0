@@ -1,5 +1,5 @@
-import { createRequire } from 'module';
 import crypto from 'crypto';
+import { extractTextFromPDF } from './pdf-extract';
 
 export interface ParsedTransaction {
   date: string;               // YYYY-MM-DD
@@ -94,21 +94,11 @@ function generateExternalId(date: string, time: string | null, nrDoc: string, hi
 }
 
 export async function parseCaixaPDF(buffer: Buffer): Promise<ParsedTransaction[]> {
-  const _req = createRequire(import.meta.url);
-  const pdfParseModule = _req('pdf-parse');
-  const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
   let text: string;
-  let parser: any = null;
   try {
-    // pdf-parse v2: class API
-    parser = new PDFParse({ data: buffer });
-    const data = await parser.getText();
-    text = data.text;
-    await parser.destroy();
-  } catch {
-    // pdf-parse v1: function API fallback
-    const data = await pdfParseModule(buffer);
-    text = data.text;
+    text = await extractTextFromPDF(buffer);
+  } catch (err: any) {
+    throw new Error(`[parse-caixa] Falha ao extrair texto do PDF: ${err.message}`);
   }
 
   const isCaixa =

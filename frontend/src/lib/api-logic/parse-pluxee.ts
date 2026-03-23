@@ -1,5 +1,5 @@
-import { createRequire } from 'module';
 import crypto from 'crypto';
+import { extractTextFromPDF } from './pdf-extract';
 
 export interface ParsedTransaction {
     date: string;
@@ -85,15 +85,9 @@ function classifyPluxee(description: string): {
 }
 
 export async function parsePluxeePDF(buffer: Buffer): Promise<ParsedTransaction[]> {
-    const _req = createRequire(import.meta.url);
-    const pdfParseModule = _req('pdf-parse');
-    const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
     let text: string;
     try {
-        const parser = new PDFParse({ data: buffer });
-        const pdfResult = await parser.getText();
-        await parser.destroy();
-        text = typeof pdfResult === 'string' ? pdfResult : (pdfResult?.text ?? '');
+        text = await extractTextFromPDF(buffer);
     } catch (err: any) {
         throw new Error(`[parse-pluxee] Falha ao extrair texto do PDF: ${err.message}`);
     }

@@ -1,5 +1,5 @@
-import { createRequire } from 'module';
 import crypto from 'crypto';
+import { extractTextFromPDF } from './pdf-extract';
 
 // ==================== INTERFACES ====================
 
@@ -322,17 +322,8 @@ function parseNewFormat(lines: string[]): ParsedTransaction[] {
 export async function parsePicPayPDF(pdfBuffer: Buffer): Promise<ParsedTransaction[]> {
     console.log('[PicPay] Iniciando parse do PDF...');
 
-    const _req = createRequire(import.meta.url);
-    const pdfParseModule = _req('pdf-parse');
-    const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
-    let parser: any = null;
-
     try {
-        parser = new PDFParse({ data: pdfBuffer });
-        const data = await parser.getText();
-        const text = data.text;
-
-        await parser.destroy();
+        const text = await extractTextFromPDF(pdfBuffer);
 
         const format = detectFormat(text);
         console.log(`[PicPay] Formato detectado: ${format}`);

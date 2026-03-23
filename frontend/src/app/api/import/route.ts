@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createRequire } from 'module';
 import { parseNubankCSV } from '@/lib/api-logic/parse-nubank';
 import { parsePicPayPDF } from '@/lib/api-logic/parse-picpay';
 import { parseInterCSV } from '@/lib/api-logic/parse-inter';
@@ -8,6 +7,7 @@ import { parseBBPDF } from '@/lib/api-logic/parse-bb';
 import { parseCaixaPDF } from '@/lib/api-logic/parse-caixa';
 import { parseOFX } from '@/lib/api-logic/parse-ofx';
 import { detectBank, type SupportedBank } from '@/lib/api-logic/detect-bank';
+import { extractTextFromPDF } from '@/lib/api-logic/pdf-extract';
 import { supabase, createAuthClient } from '@/lib/api-logic/supabase-admin';
 
 export const runtime = 'nodejs';
@@ -71,23 +71,7 @@ export async function POST(req: NextRequest) {
         } else if (filename.endsWith('.pdf')) {
             let extractedText = '';
             try {
-                const _req = createRequire(import.meta.url);
-                const pdfParseModule = _req('pdf-parse');
-                const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
-                try {
-                    // pdf-parse v2: class API
-                    const parser = new PDFParse({ data: buffer });
-                    const raw = await parser.getText();
-                    // getText() may return string or { text: string } depending on version
-                    extractedText = typeof raw === 'string' ? raw : (raw?.text ?? '');
-                    await parser.destroy().catch(() => {});
-                } catch {
-                    // pdf-parse v1: function API fallback
-                    if (typeof pdfParseModule === 'function') {
-                        const data = await pdfParseModule(buffer);
-                        extractedText = typeof data === 'string' ? data : (data?.text ?? '');
-                    }
-                }
+                extractedText = await extractTextFromPDF(buffer);
             } catch (err: any) {
                 // Extraction for detection failed — log and continue with 'unknown'
                 // The individual parsers will do their own extraction and give a precise error

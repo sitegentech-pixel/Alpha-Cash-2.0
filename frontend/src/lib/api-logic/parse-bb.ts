@@ -1,5 +1,5 @@
-import { createRequire } from 'module';
 import crypto from 'crypto';
+import { extractTextFromPDF } from './pdf-extract';
 
 export interface ParsedTransaction {
   date: string;               // YYYY-MM-DD
@@ -105,16 +105,9 @@ function isComplementLine(line: string): boolean {
 }
 
 export async function parseBBPDF(buffer: Buffer): Promise<ParsedTransaction[]> {
-  let parser: any = null;
   let text: string;
-  const _req = createRequire(import.meta.url);
-  const pdfParseModule = _req('pdf-parse');
-  const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
   try {
-    parser = new PDFParse({ data: buffer });
-    const data = await parser.getText();
-    text = data.text ?? '';
-    await parser.destroy();
+    text = await extractTextFromPDF(buffer);
   } catch (err: any) {
     throw new Error(`[parse-bb] Falha ao extrair texto do PDF: ${err.message}`);
   }
