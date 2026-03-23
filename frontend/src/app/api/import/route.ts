@@ -6,7 +6,7 @@ import { parsePluxeePDF } from '@/lib/api-logic/parse-pluxee';
 import { parseBBPDF } from '@/lib/api-logic/parse-bb';
 import { parseCaixaPDF } from '@/lib/api-logic/parse-caixa';
 import { parseOFX } from '@/lib/api-logic/parse-ofx';
-import { detectBank, type SupportedBank } from '@/lib/api-logic/detect-bank';
+import { detectBank, detectBankFromFilename, type SupportedBank } from '@/lib/api-logic/detect-bank';
 import { extractTextFromPDF } from '@/lib/api-logic/pdf-extract';
 import { supabase, createAuthClient } from '@/lib/api-logic/supabase-admin';
 
@@ -84,7 +84,17 @@ export async function POST(req: NextRequest) {
                 detectedBank = 'unknown';
             }
 
+            // Fallback: try to detect bank from filename
             if (detectedBank === 'unknown') {
+                detectedBank = detectBankFromFilename(filename);
+            }
+
+            if (detectedBank === 'unknown') {
+                console.error('[import] DETECT_BANK_FAILED', {
+                    filename,
+                    textLength: extractedText.length,
+                    textPreview: extractedText.slice(0, 500),
+                });
                 return NextResponse.json({
                     error: 'bank_not_detected',
                     message: 'Não conseguimos identificar o banco deste extrato PDF. Verifique se é um extrato oficial de um dos bancos suportados: PicPay, Pluxee, Banco do Brasil ou Caixa Econômica Federal.',
