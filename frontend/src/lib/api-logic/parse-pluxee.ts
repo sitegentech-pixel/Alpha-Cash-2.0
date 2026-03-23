@@ -88,10 +88,15 @@ export async function parsePluxeePDF(buffer: Buffer): Promise<ParsedTransaction[
     const _req = createRequire(import.meta.url);
     const pdfParseModule = _req('pdf-parse');
     const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
-    const parser = new PDFParse({ data: buffer });
-    const pdfResult = await parser.getText();
-    await parser.destroy();
-    const text = pdfResult && typeof pdfResult === 'string' ? pdfResult : (pdfResult?.text || '');
+    let text: string;
+    try {
+        const parser = new PDFParse({ data: buffer });
+        const pdfResult = await parser.getText();
+        await parser.destroy();
+        text = typeof pdfResult === 'string' ? pdfResult : (pdfResult?.text ?? '');
+    } catch (err: any) {
+        throw new Error(`[parse-pluxee] Falha ao extrair texto do PDF: ${err.message}`);
+    }
     const lines = text.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
 
     const transactions: ParsedTransaction[] = [];

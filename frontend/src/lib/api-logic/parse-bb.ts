@@ -111,15 +111,12 @@ export async function parseBBPDF(buffer: Buffer): Promise<ParsedTransaction[]> {
   const pdfParseModule = _req('pdf-parse');
   const PDFParse = pdfParseModule.PDFParse || pdfParseModule;
   try {
-    // pdf-parse v2: class API
     parser = new PDFParse({ data: buffer });
     const data = await parser.getText();
-    text = data.text;
+    text = data.text ?? '';
     await parser.destroy();
-  } catch {
-    // pdf-parse v1: function API fallback
-    const data = await pdfParseModule(buffer);
-    text = data.text;
+  } catch (err: any) {
+    throw new Error(`[parse-bb] Falha ao extrair texto do PDF: ${err.message}`);
   }
 
   const isBB = text.includes('Extrato de Conta Corrente') ||

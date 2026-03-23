@@ -215,9 +215,10 @@ function parseNewFormat(lines: string[]): ParsedTransaction[] {
         /^\d{1,2}\/\d{2}\/\d{4}\s+às/,  // "01/03/2026 às 11:49"
     ];
 
-    const TX_LINE = /^(\d{2}:\d{2})\s+(Pix enviado|Pix recebido)\s*(.*)/;
+    // Detecta qualquer linha de transação (HH:MM + descrição)
+    const TX_LINE = /^(\d{2}:\d{2})\s+(\S.*)/;
     const DAY_HEADER = /\d{1,2}\s+de\s+\w+\s+\d{4}/i;
-    const MONEY = /([+−\-]\s*R\$\s*[\d.,]+)/;
+    const MONEY = /([+\u2212\-]\s*R\$\s*[\d.,]+)/;
 
     let currentDate: string | null = null;
     let i = 0;
@@ -225,7 +226,7 @@ function parseNewFormat(lines: string[]): ParsedTransaction[] {
     while (i < lines.length) {
         const line = lines[i];
 
-        // Detectar cabeçalho de dia (pode ter "Saldo ao final do dia" na mesma linha)
+        // Detectar cabeçalho de dia
         const dateStr = parseDayHeader(line);
         if (dateStr) {
             currentDate = dateStr;
@@ -239,18 +240,17 @@ function parseNewFormat(lines: string[]): ParsedTransaction[] {
             continue;
         }
 
-        // Detectar linha de transação
+        // Detectar linha de transação: HH:MM + conteúdo
         const txMatch = line.match(TX_LINE);
         if (txMatch && currentDate) {
             const time = txMatch[1] + ':00';
-            const pixType = txMatch[2]; // "Pix enviado" | "Pix recebido"
-            let content = txMatch[3] ?? '';
+            const txType = txMatch[2]; // descrição completa do tipo
+            let content = txType;
 
-            // Coletar linhas de continuação (nome que transborda para a próxima linha)
+            // Coletar linhas de continuação
             let j = i + 1;
             while (j < lines.length) {
                 const next = lines[j];
-                // Para se a próxima linha é uma nova transação, cabeçalho de dia ou ruído
                 if (TX_LINE.test(next) || DAY_HEADER.test(next) || SKIP.some(p => p.test(next))) {
                     break;
                 }
@@ -263,15 +263,26 @@ function parseNewFormat(lines: string[]): ParsedTransaction[] {
             const valueStr = moneyMatch ? moneyMatch[1] : '';
             let { amount } = valueStr ? parseAmount(valueStr) : { amount: 0 };
 
-            // Tipo determinado pelo "Pix recebido/enviado" — mais confiável que o sinal
-            const type: 'CREDIT' | 'DEBIT' = pixType === 'Pix recebido' ? 'CREDIT' : 'DEBIT';
+            if (amount === 0) {
+                // Linha sem valor monetário — não é transação
+                i++;
+                continue;
+            }
+
+            // Tipo: palavras-chave no conteúdo ou sinal do valor
+            const lowerContent = content.toLowerCase();
+            const isRecebido = lowerContent.includes('recebido') || lowerContent.includes('rendimento') || lowerContent.includes('resgate');
+            const type: 'CREDIT' | 'DEBIT' = (isRecebido || amount > 0) ? 'CREDIT' : 'DEBIT';
             if (type === 'DEBIT' && amount > 0) amount = -amount;
             if (type === 'CREDIT' && amount < 0) amount = Math.abs(amount);
+
+            // Inferir categoria pelo tipo de transação
+            const category = inferCategory(txType);
 
             // Extrair forma de pagamento
             const paymentMethod = content.includes('Com saldo') ? 'Com saldo' : undefined;
 
-            // Extrair descrição: remover valor monetário e forma de pagamento
+            // Descrição: remover valor monetário e forma de pagamento
             const description = content
                 .replace(MONEY, '')
                 .replace(/\bCom saldo\b/gi, '')
@@ -286,7 +297,7 @@ function parseNewFormat(lines: string[]): ParsedTransaction[] {
                 description,
                 amount,
                 type,
-                category: 'Pix',
+                category,
                 external_id: '',
                 bank: 'picpay',
                 month,
