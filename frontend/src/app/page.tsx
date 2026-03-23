@@ -1,16 +1,20 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { NavbarLogo } from '@/components/AlphaCashLogo';
 import { PixDonateCard } from '@/components/PixDonateCard';
-import { 
-    Zap, Rocket, ShieldCheck, Lock, Activity, 
-    Clock, TrendingDown, Target, CheckCircle2, 
-    Shield, Key, ClipboardList, Share, 
-    Wrench, Handshake, Trophy 
+import {
+    Zap, Rocket, ShieldCheck, Lock, Activity,
+    Clock, TrendingDown, Target, CheckCircle2,
+    Shield, Key, ClipboardList, Share,
+    Wrench, Handshake, Trophy, Trash2, Linkedin
 } from 'lucide-react';
+import { Bricolage_Grotesque, Plus_Jakarta_Sans } from 'next/font/google';
 import './landing.css';
+
+const bricolage = Bricolage_Grotesque({ subsets: ['latin'], weight: ['400', '600', '700', '800'], variable: '--font-display', display: 'swap' });
+const plusJakarta = Plus_Jakarta_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body', display: 'swap' });
 
 export default function LandingPage() {
     const [isScrolled, setIsScrolled] = useState(false);
@@ -177,7 +181,7 @@ export default function LandingPage() {
     ];
 
     return (
-        <div className="landing-page">
+        <div className={`landing-page ${bricolage.variable} ${plusJakarta.variable}`}>
             <nav className={`nav ${isScrolled ? 'scrolled' : ''}`} id="nav" role="navigation" aria-label="Menu principal">
                 <div className="nav-inner">
                     <Link href="/" className="nav-brand" aria-label="Alpha Cash - Início">
@@ -326,6 +330,30 @@ export default function LandingPage() {
                         <div className="stats-value">24/7</div>
                         <div className="stats-label">IA disponível</div>
                     </div>
+                </div>
+            </div>
+
+            {/* ─── Trust Banner ─── */}
+            <div className="trust-strip" aria-label="Garantias de segurança e privacidade">
+                <div className="trust-strip-inner">
+                    <div className="trust-strip-item">
+                        <Shield size={14} className="trust-strip-icon" aria-hidden="true" />
+                        <span>Seus extratos não são armazenados — processados e descartados imediatamente</span>
+                    </div>
+                    <div className="trust-strip-sep" aria-hidden="true" />
+                    <div className="trust-strip-item">
+                        <Lock size={14} className="trust-strip-icon" aria-hidden="true" />
+                        <span>Dados isolados por conta com criptografia ponta a ponta</span>
+                    </div>
+                    <div className="trust-strip-sep" aria-hidden="true" />
+                    <div className="trust-strip-item">
+                        <Trash2 size={14} className="trust-strip-icon" aria-hidden="true" />
+                        <span>Delete sua conta e todos os dados a qualquer momento</span>
+                    </div>
+                    <div className="trust-strip-sep" aria-hidden="true" />
+                    <Link href="/privacy" className="trust-strip-link">
+                        Ver política de privacidade completa →
+                    </Link>
                 </div>
             </div>
 
@@ -669,22 +697,42 @@ export default function LandingPage() {
 
                         <div className="faq-item" role="listitem">
                             <div className="faq-question" role="button" tabIndex={0} aria-expanded="false" onClick={toggleFaq} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggleFaq(e as unknown as React.MouseEvent)}>
-                                <span>É totalmente seguro?</span>
+                                <span>Vocês guardam meu extrato bancário?</span>
                                 <span className="faq-chevron" aria-hidden="true">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </span>
                             </div>
-                            <div className="faq-answer">Absolutamente. Usamos isolamento total de dados por usuário, criptografia em todas as comunicações e conformidade total com a LGPD. Nem administradores conseguem ver suas transações.</div>
+                            <div className="faq-answer">Não. Quando você faz upload de um CSV ou PDF, o arquivo é lido em memória, as transações são extraídas e o arquivo é descartado imediatamente. Nenhum extrato fica armazenado em nossos servidores.</div>
                         </div>
 
                         <div className="faq-item" role="listitem">
                             <div className="faq-question" role="button" tabIndex={0} aria-expanded="false" onClick={toggleFaq} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggleFaq(e as unknown as React.MouseEvent)}>
-                                <span>Preciso conectar minha conta bancária?</span>
+                                <span>Preciso informar senha do banco?</span>
                                 <span className="faq-chevron" aria-hidden="true">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </span>
                             </div>
-                            <div className="faq-answer">Não! Você nunca precisa fornecer senha do seu banco. Basta baixar o extrato (PDF, OFX ou CSV) e importar no sistema, ou adicionar transações manualmente. Muito mais seguro.</div>
+                            <div className="faq-answer">Nunca. O Alpha Cash trabalha com extratos exportados pelo próprio app do seu banco — você baixa o arquivo e faz upload aqui. Não existe integração direta com bancos e nenhuma credencial bancária é solicitada.</div>
+                        </div>
+
+                        <div className="faq-item" role="listitem">
+                            <div className="faq-question" role="button" tabIndex={0} aria-expanded="false" onClick={toggleFaq} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggleFaq(e as unknown as React.MouseEvent)}>
+                                <span>É realmente seguro usar?</span>
+                                <span className="faq-chevron" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                            <div className="faq-answer">Sim. Seus dados financeiros ficam armazenados com isolamento por conta (row-level security no Supabase) — nenhum outro usuário tem acesso aos seus dados. Toda comunicação é criptografada. Você pode excluir sua conta e todos os dados a qualquer momento.</div>
+                        </div>
+
+                        <div className="faq-item" role="listitem">
+                            <div className="faq-question" role="button" tabIndex={0} aria-expanded="false" onClick={toggleFaq} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggleFaq(e as unknown as React.MouseEvent)}>
+                                <span>Por que é gratuito?</span>
+                                <span className="faq-chevron" aria-hidden="true">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                </span>
+                            </div>
+                            <div className="faq-answer">O Alpha Cash está em fase de demonstração, desenvolvido de forma independente. O objetivo agora é validar o produto com usuários reais. Se ele te ajudar, considere apoiar com um PIX — isso ajuda a manter os servidores no ar.</div>
                         </div>
 
                         <div className="faq-item" role="listitem">
@@ -694,17 +742,7 @@ export default function LandingPage() {
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                 </span>
                             </div>
-                            <div className="faq-answer">Atualmente suportamos importação de extratos do Nubank, PicPay, Pluxee e Banco do Brasil. Mais bancos serão adicionados em breve. Você sempre pode adicionar transações manualmente também.</div>
-                        </div>
-
-                        <div className="faq-item" role="listitem">
-                            <div className="faq-question" role="button" tabIndex={0} aria-expanded="false" onClick={toggleFaq} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggleFaq(e as unknown as React.MouseEvent)}>
-                                <span>Como funciona a interface de IA?</span>
-                                <span className="faq-chevron" aria-hidden="true">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                </span>
-                            </div>
-                            <div className="faq-answer">A nossa Inteligência Artificial vai muito além do gráfico. Temos um "Deep Dive", em que a IA analisa transações e cria perguntas estratégicas semanais sobre hábitos. E também um Chat IA em nossa Dashboard, para perguntar a ela tendências ou dicas diretamente com base nos dados seguros.</div>
+                            <div className="faq-answer">Atualmente: Nubank (CSV), PicPay (PDF), Pluxee/Sodexo (PDF), Banco do Brasil (PDF), Caixa Econômica Federal (PDF) e Banco Inter (PDF). Também aceitamos arquivos .OFX, compatíveis com Itaú, Bradesco e Santander.</div>
                         </div>
 
                     </div>
@@ -747,39 +785,73 @@ export default function LandingPage() {
 
             <footer className="footer" role="contentinfo">
                 <div className="container">
-                    <div className="footer-grid">
-                        <div className="footer-col">
-                            <div className="footer-brand-name"><NavbarLogo theme="dark" className="w-[120px]" /></div>
-                            <p className="footer-tagline">Seu ecossistema de inteligência financeira pessoal. Controle total, sem complicação.</p>
-                            <div className="footer-badge">🇧🇷 Feito no Brasil</div>
+                    <div className="footer-human-grid">
+
+                        {/* ── Coluna esquerda: brand + autor ── */}
+                        <div className="footer-human-brand">
+                            <NavbarLogo theme="dark" />
+                            <p className="footer-tagline" style={{marginTop: '14px', marginBottom: '20px'}}>
+                                Inteligência financeira pessoal.<br/>Controle total, sem complicação.
+                            </p>
+                            <p style={{fontSize: '11px', color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '10px', fontWeight: 600}}>
+                                Desenvolvido de forma independente por
+                            </p>
+                            <a
+                                href="https://www.linkedin.com/in/thiago-souza-15bb92367/"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="footer-author-link"
+                                aria-label="LinkedIn de Jose Thiago de Oliveira Souza"
+                            >
+                                <div className="footer-author-avatar" aria-hidden="true">TS</div>
+                                <div>
+                                    <div style={{fontSize: '14px', fontWeight: 700, color: '#fff', lineHeight: 1.2}}>Jose Thiago</div>
+                                    <div style={{display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#A78BFA', marginTop: '2px'}}>
+                                        <Linkedin size={11} />
+                                        linkedin.com/in/thiago-souza
+                                    </div>
+                                </div>
+                            </a>
                         </div>
-                        <div className="footer-col">
-                            <div className="footer-col-title">Produto</div>
+
+                        {/* ── Coluna centro: navegação ── */}
+                        <div className="footer-human-nav">
+                            <div className="footer-col-title">Navegar</div>
+                            <a href="/">Início</a>
                             <a href="#features">Funcionalidades</a>
-                            <a href="#banks">Bancos</a>
+                            <a href="#banks">Bancos suportados</a>
                             <a href="#security">Segurança</a>
                             <a href="#faq">FAQ</a>
+                            <div className="footer-col-title" style={{marginTop: '24px'}}>Legal</div>
+                            <a href="/privacy">Política de Privacidade</a>
+                            <a href="/terms">Termos de Uso</a>
                         </div>
-                        <div className="footer-col">
-                            <div className="footer-col-title">Legal</div>
-                            <a href="#">Privacidade</a>
-                            <a href="#">Termos de Uso</a>
-                            <a href="#">Política de Segurança</a>
-                            <a href="#">LGPD</a>
+
+                        {/* ── Coluna direita: PIX ── */}
+                        <div className="footer-human-pix">
+                            <div className="footer-col-title">Apoie o projeto</div>
+                            <p style={{fontSize: '13px', color: 'rgba(255,255,255,0.5)', lineHeight: 1.6, marginBottom: '16px'}}>
+                                O Alpha Cash é gratuito e mantido de forma independente. Se ele te ajudou, qualquer contribuição faz diferença.
+                            </p>
+                            <PixDonateCard variant="inline" />
+                            <a
+                                href="mailto:sitegentech@gmail.com"
+                                style={{display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'rgba(255,255,255,0.45)', textDecoration: 'none', marginTop: '16px', transition: 'color 0.2s'}}
+                                onMouseEnter={e => (e.currentTarget.style.color = '#fff')}
+                                onMouseLeave={e => (e.currentTarget.style.color = 'rgba(255,255,255,0.45)')}
+                            >
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                                sitegentech@gmail.com
+                            </a>
                         </div>
-                        <div className="footer-col">
-                            <div className="footer-col-title">Contato</div>
-                            <a href="mailto:sitegentech@gmail.com">sitegentech@gmail.com</a>
-                            <a href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-                            <p style={{fontSize: '12px', color: 'rgba(255,255,255,0.35)', marginTop: '6px', lineHeight: 1.5}}>Suporte rápido disponível</p>
-                        </div>
+
                     </div>
-                    <div className="footer-bottom">
-                        <p>© 2026 Alpha Cash. Todos os direitos reservados.</p>
-                        <div className="footer-legal">
-                            <a href="#">LGPD Compliant</a>
-                            <a href="#">Seus dados são seus</a>
-                        </div>
+
+                    <div className="footer-bottom" style={{flexDirection: 'column', alignItems: 'flex-start', gap: '6px'}}>
+                        <p>© 2026 Alpha Cash · Projeto independente em fase demo · 🇧🇷 Feito no Brasil</p>
+                        <p style={{fontSize: '12px', color: 'rgba(255,255,255,0.28)'}}>
+                            Não somos um banco. Não armazenamos senhas ou credenciais bancárias.
+                        </p>
                     </div>
                 </div>
             </footer>

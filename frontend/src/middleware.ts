@@ -28,8 +28,6 @@ export async function middleware(request: NextRequest) {
         data: { user },
     } = await supabase.auth.getUser();
 
-    // Rotas públicas que não precisam de auth
-    const publicRoutes = ['/login', '/signup', '/forgot-password', '/reset-password', '/auth/callback'];
     const pathname = request.nextUrl.pathname;
 
     // ROTA PÚBLICA DE API: Feedback da Landing Page
@@ -37,18 +35,27 @@ export async function middleware(request: NextRequest) {
         return supabaseResponse;
     }
 
-    const isPublicPage = publicRoutes.some(route => pathname.startsWith(route)) || pathname === '/';
-    
     // Nunca interceptar rotas de API com redirect (quebraria chamadas fetch)
     const isApiRoute = pathname.startsWith('/api/');
+
+    // Páginas de autenticação — usuários logados são redirecionados ao dashboard
+    const authRoutes = ['/login', '/signup', '/forgot-password', '/reset-password'];
+    const isAuthPage = authRoutes.some(route => pathname.startsWith(route));
+
+    // Páginas informacionais — acessíveis por QUALQUER pessoa, logada ou não
+    const infoRoutes = ['/privacy', '/terms', '/auth/callback'];
+    const isInfoPage = infoRoutes.some(route => pathname.startsWith(route));
+
+    const isPublicPage = isAuthPage || isInfoPage || pathname === '/';
 
     // Se não está autenticado e tenta acessar rota protegida (exceto APIs)
     if (!user && !isPublicPage && !isApiRoute) {
         return NextResponse.redirect(new URL('/login?error=inactivity', request.url));
     }
 
-    // Se está autenticado e tenta acessar página de auth (não redirecionar a partir de APIs)
-    if (user && isPublicPage && !isApiRoute && pathname !== '/auth/callback' && pathname !== '/') {
+    // Se está autenticado e tenta acessar página de auth (login/signup/etc) — redireciona ao dashboard
+    // Páginas informacionais (/privacy, /terms) NUNCA redirecionam usuários autenticados
+    if (user && isAuthPage && !isApiRoute) {
         return NextResponse.redirect(new URL('/dashboard', request.url));
     }
 
