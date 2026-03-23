@@ -5,11 +5,13 @@
  * 1. pdfjs-dist usa DOMMatrix (API de browser) — polyfill aplicado antes do import.
  * 2. pdfjs-dist é ESM e não pode estar em serverExternalPackages (usa require()).
  *    → Usamos dynamic import para evitar avaliação em build-time.
- * 3. Worker path resolvido via createRequire, que percorre node_modules normalmente.
+ * 3. Worker path resolvido via process.cwd() + existsSync — funciona em Vercel onde
+ *    createRequire(import.meta.url) falha (import.meta.url aponta pro chunk bundled).
  */
 
-import { createRequire } from 'module';
 import { pathToFileURL } from 'url';
+import { existsSync } from 'fs';
+import path from 'path';
 
 // ─── Polyfill DOMMatrix ───────────────────────────────────────────────────────
 // pdfjs-dist usa DOMMatrix internamente. Node.js não tem essa API.
@@ -45,19 +47,21 @@ async function getPDFJS() {
     // Usa a build legacy — mais compatível com Node.js
     _pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs' as any);
 
-    // Resolve o worker via createRequire, que percorre node_modules corretamente
-    // mesmo quando o código está em .next/server/chunks/ (Vercel)
-    const _req = createRequire(import.meta.url);
-    try {
-        const wp = _req.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
-        _pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(wp).href;
-    } catch {
-        try {
-            const wp = _req.resolve('pdfjs-dist/build/pdf.worker.mjs');
-            _pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(wp).href;
-        } catch {
-            console.warn('[pdf-extract] Worker do pdfjs-dist não encontrado — extração pode falhar.');
-        }
+    // Resolve o worker via process.cwd() — confiável em Vercel serverless.
+    // No Vercel: process.cwd() = /var/task/frontend
+    // O worker é deployado via outputFileTracingIncludes em next.config.ts.
+    // createRequire(import.meta.url) falha quando o código está em .next/server/chunks/
+    // porque import.meta.url aponta pro chunk, não pro node_modules.
+    const workerCandidates = [
+        path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs'),
+        path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs'),
+    ];
+
+    const workerPath = workerCandidates.find(p => existsSync(p));
+    if (workerPath) {
+        _pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
+    } else {
+        console.warn('[pdf-extract] pdf.worker.mjs não encontrado em node_modules — extração pode falhar.');
     }
 
     return _pdfjs;
