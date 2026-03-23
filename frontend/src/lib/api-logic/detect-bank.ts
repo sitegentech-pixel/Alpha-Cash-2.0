@@ -38,8 +38,14 @@ export function detectBank(rawText: string): SupportedBank {
   ) return 'inter'
 
   // ── PDF: PicPay ──────────────────────────────────────────────────────────
-  if (t.includes('picpay') || t.includes('22.896.431') || t.includes('22896431'))
-    return 'picpay'
+  // "Saldo ao final do dia" aparece no corpo de cada página (formato novo).
+  // "PicPay Serviços S/A" aparece apenas no rodapé — pode não ser extraído.
+  if (
+    t.includes('picpay') ||
+    t.includes('22.896.431') ||
+    t.includes('22896431') ||
+    t.includes('saldo ao final do dia')
+  ) return 'picpay'
 
   // ── PDF: Nubank ──────────────────────────────────────────────────────────
   if (t.includes('nu pagamentos') || t.includes('nubank') || t.includes('roxinho'))
@@ -54,11 +60,14 @@ export function detectBank(rawText: string): SupportedBank {
     return 'inter'
 
   // ── PDF: Banco do Brasil ─────────────────────────────────────────────────
+  // Marcadores do cabeçalho/tabela do extrato BB (visíveis na linha 1 ou 2)
   if (
     t.includes('banco do brasil') ||
     t.includes('00.000.000/0001-91') ||
     t.includes('ag. origem') ||
-    t.includes('extrato de conta corrente')
+    t.includes('extrato de conta corrente') ||
+    t.includes('dt. balancete') ||
+    t.includes('dt. movimento')
   ) return 'bb'
 
   // ── PDF: Caixa Econômica Federal ─────────────────────────────────────────
