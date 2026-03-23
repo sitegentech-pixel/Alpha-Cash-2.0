@@ -1,24 +1,24 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // pdf-parse kept external (não usado mais para extração, mas mantido por segurança)
-  // pdfjs-dist NÃO pode ser external: é ESM e serverExternalPackages usa require()
-  serverExternalPackages: ['pdf-parse'],
-  // O worker do pdfjs-dist é carregado via process.cwd() em runtime (pdf-extract.ts).
-  // O tracer estático (NFT) não detecta esse acesso — força inclusão no bundle do Vercel.
-  // Incluímos o worker e dependências diretas que ele pode precisar.
+  // pdfjs-dist DEVE ser external para que o worker interno (pdf.worker.mjs)
+  // seja encontrado pelo caminho relativo correto em node_modules.
+  // Se o bundler empacotar pdf.mjs em .next/server/chunks/, o import relativo
+  // de ./pdf.worker.mjs quebra (o arquivo não existe no diretório de chunks).
+  // Em Next.js 16+, serverExternalPackages funciona com ESM via dynamic import().
+  serverExternalPackages: ['pdf-parse', 'pdfjs-dist'],
+  // O worker do pdfjs é carregado dinamicamente (import relativo dentro de pdf.mjs).
+  // O file tracer do Vercel (NFT) pode não detectar esse acesso — força inclusão.
   outputFileTracingIncludes: {
     '/api/import': [
       './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
-      './node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',
+      './node_modules/pdfjs-dist/legacy/build/pdf.mjs',
       './node_modules/pdfjs-dist/build/pdf.worker.mjs',
-      './node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
     ],
     '/api/import/preview': [
       './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
-      './node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',
+      './node_modules/pdfjs-dist/legacy/build/pdf.mjs',
       './node_modules/pdfjs-dist/build/pdf.worker.mjs',
-      './node_modules/pdfjs-dist/build/pdf.worker.min.mjs',
     ],
   },
   typescript: {

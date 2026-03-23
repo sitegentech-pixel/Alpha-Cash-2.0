@@ -1,20 +1,17 @@
 /**
  * Extração de texto de PDFs via pdfjs-dist para ambientes serverless (Vercel).
  *
- * Problemas resolvidos:
- * 1. pdfjs-dist usa DOMMatrix (API de browser) — polyfill aplicado antes do import.
- * 2. pdfjs-dist é ESM e não pode estar em serverExternalPackages (usa require()).
- *    → Usamos dynamic import para evitar avaliação em build-time.
- * 3. Worker path resolvido via process.cwd() + existsSync — funciona em Vercel onde
- *    createRequire(import.meta.url) falha (import.meta.url aponta pro chunk bundled).
+ * pdfjs-dist está em serverExternalPackages (next.config.ts) — ou seja, NÃO é
+ * empacotado pelo webpack/turbopack. Ele roda diretamente de node_modules,
+ * o que garante que o worker interno (pdf.worker.mjs) é encontrado pelo caminho
+ * relativo correto. Isso resolve o erro "Cannot find module pdf.worker.mjs"
+ * que ocorria quando o bundler movia pdf.mjs para .next/server/chunks/.
+ *
+ * O polyfill de DOMMatrix é necessário porque pdfjs-dist usa essa API de browser
+ * internamente e Node.js não a fornece.
  */
 
-import { pathToFileURL } from 'url';
-import { existsSync } from 'fs';
-import path from 'path';
-
 // ─── Polyfill DOMMatrix ───────────────────────────────────────────────────────
-// pdfjs-dist usa DOMMatrix internamente. Node.js não tem essa API.
 // Deve ser definido ANTES de importar pdfjs-dist.
 if (typeof globalThis.DOMMatrix === 'undefined') {
     (globalThis as any).DOMMatrix = class DOMMatrix {
@@ -37,33 +34,13 @@ if (typeof globalThis.DOMMatrix === 'undefined') {
 }
 
 // ─── Singleton de pdfjs-dist ──────────────────────────────────────────────────
-// Dynamic import evita avaliação em build-time (Next.js page data collection).
-// Isso garante que o polyfill acima já rodou antes do pdfjs ser carregado.
+// pdfjs-dist é external (serverExternalPackages) → roda de node_modules.
+// O worker interno é resolvido automaticamente pelo path relativo correto.
 let _pdfjs: any = null;
 
 async function getPDFJS() {
     if (_pdfjs) return _pdfjs;
-
-    // Usa a build legacy — mais compatível com Node.js
     _pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs' as any);
-
-    // Resolve o worker via process.cwd() — confiável em Vercel serverless.
-    // No Vercel: process.cwd() = /var/task/frontend
-    // O worker é deployado via outputFileTracingIncludes em next.config.ts.
-    // createRequire(import.meta.url) falha quando o código está em .next/server/chunks/
-    // porque import.meta.url aponta pro chunk, não pro node_modules.
-    const workerCandidates = [
-        path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs'),
-        path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs'),
-    ];
-
-    const workerPath = workerCandidates.find(p => existsSync(p));
-    if (workerPath) {
-        _pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
-    } else {
-        console.warn('[pdf-extract] pdf.worker.mjs não encontrado em node_modules — extração pode falhar.');
-    }
-
     return _pdfjs;
 }
 
@@ -76,7 +53,10 @@ async function getPDFJS() {
 export async function extractTextFromPDF(buffer: Buffer): Promise<string> {
     const pdfjsLib = await getPDFJS();
 
-    const uint8Array = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    // new Uint8Array(buffer) copia os dados para um ArrayBuffer standalone.
+    // buffer.buffer em Node.js pode ser o pool compartilhado — se o pdfjs transferir
+    // esse ArrayBuffer para o Worker thread, o pool ficaria detached.
+    const uint8Array = new Uint8Array(buffer);
 
     const loadingTask = pdfjsLib.getDocument({
         data: uint8Array,
