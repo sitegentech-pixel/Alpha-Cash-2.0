@@ -1,4 +1,96 @@
 import { parse } from 'csv-parse/sync';
+import { extractTextFromPDF } from './pdf-extract';
+
+// ── Balance Snapshot (para extrato PDF Nubank) ─────────────────────────────
+export interface BalanceSnapshot {
+    date: string;    // YYYY-MM-DD
+    balance: number;
+}
+
+const MESES_PT: Record<string, number> = {
+    janeiro: 1, fevereiro: 2, marco: 3, abril: 4,
+    maio: 5, junho: 6, julho: 7, agosto: 8,
+    setembro: 9, outubro: 10, novembro: 11, dezembro: 12,
+};
+
+function normalizeMes(mes: string): number | null {
+    const norm = mes.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return MESES_PT[norm] ?? null;
+}
+
+function parsePtDate(str: string): string | null {
+    const m = str.match(/(\d{1,2})\s+de\s+(\w+)\s+de\s+(\d{4})/i);
+    if (!m) return null;
+    const day = m[1].padStart(2, '0');
+    const month = normalizeMes(m[2]);
+    if (!month) return null;
+    return `${m[3]}-${String(month).padStart(2, '0')}-${day}`;
+}
+
+function shiftDay(dateStr: string, days: number): string {
+    const d = new Date(dateStr + 'T12:00:00Z');
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().split('T')[0];
+}
+
+function parseBrMoney(str: string): number | null {
+    const clean = str.replace(/\./g, '').replace(',', '.').trim();
+    const n = parseFloat(clean);
+    return isNaN(n) ? null : n;
+}
+
+/**
+ * Extrai snapshots de saldo de um extrato PDF do Nubank.
+ * Captura "Saldo inicial" (dia anterior ao período) e "Saldo final do período" (último dia).
+ * Não importa transações — use o CSV do Nubank para isso.
+ */
+export async function parseNubankPDFWithSnapshots(
+    pdfBuffer: Buffer,
+    password?: string,
+): Promise<{ transactions: any[]; snapshots: BalanceSnapshot[] }> {
+    const text = await extractTextFromPDF(pdfBuffer, password);
+    const lines = text.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
+
+    const snapshots: BalanceSnapshot[] = [];
+    let periodStart: string | null = null;
+    let periodEnd: string | null = null;
+
+    for (const line of lines) {
+        // Período: "01 DE MARÇO DE 2026 a 22 DE MARÇO DE 2026 ..."
+        const periodRe = /(\d{1,2}\s+de\s+\w+\s+de\s+\d{4})\s+a\s+(\d{1,2}\s+de\s+\w+\s+de\s+\d{4})/i;
+        const pm = line.match(periodRe);
+        if (pm) {
+            periodStart = parsePtDate(pm[1]);
+            periodEnd   = parsePtDate(pm[2]);
+            continue;
+        }
+
+        // "Saldo inicial 300,19"
+        const inicialRe = /^saldo\s+inicial\s+([\d.,]+)/i;
+        const im = line.match(inicialRe);
+        if (im && periodStart) {
+            const balance = parseBrMoney(im[1]);
+            if (balance !== null) {
+                const snapDate = shiftDay(periodStart, -1);
+                snapshots.push({ date: snapDate, balance });
+                console.log(`[Nubank PDF] Snapshot inicial: ${snapDate} → R$ ${balance}`);
+            }
+        }
+
+        // "Saldo final do período 344,09"  (linha com valor — ignora linha só com label)
+        const finalRe = /^saldo\s+final\s+do\s+per[ií][oó]do\s+([\d.,]+)/i;
+        const fm = line.match(finalRe);
+        if (fm && periodEnd) {
+            const balance = parseBrMoney(fm[1]);
+            if (balance !== null) {
+                snapshots.push({ date: periodEnd, balance });
+                console.log(`[Nubank PDF] Snapshot final: ${periodEnd} → R$ ${balance}`);
+            }
+        }
+    }
+
+    return { transactions: [], snapshots };
+}
 
 export interface ParsedTransaction {
     date: string;

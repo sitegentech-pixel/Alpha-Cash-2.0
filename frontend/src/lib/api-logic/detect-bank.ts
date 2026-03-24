@@ -1,7 +1,7 @@
 export type SupportedBank =
   | 'nubank' | 'picpay' | 'pluxee' | 'inter'
-  | 'bb' | 'caixa' | 'ofx'
-  | 'itau' | 'bradesco' | 'santander' | 'sicredi' | 'sicoob'
+  | 'bb' | 'caixa' | 'bradesco' | 'ofx'
+  | 'itau' | 'santander' | 'sicredi' | 'sicoob'
   | 'unknown'
 
 function normalizeText(text: string): string {
@@ -72,6 +72,14 @@ export function detectBank(rawText: string): SupportedBank {
   if (t.includes('banco inter') || t.includes('00.416.968') || t.includes('bancointer'))
     return 'inter'
 
+  // ── PDF: Bradesco ─────────────────────────────────────────────────────────
+  // "Bradesco Celular" aparece no cabeçalho dos extratos do app Bradesco.
+  // A segunda condição cobre outros PDFs Bradesco com agência/movimentação.
+  if (
+    t.includes('bradesco celular') ||
+    (t.includes('bradesco') && (t.includes('movimentacao entre') || t.includes('cod. lanc')))
+  ) return 'bradesco'
+
   // ── PDF: Banco do Brasil ─────────────────────────────────────────────────
   // Marcadores do cabeçalho/tabela do extrato BB (visíveis na linha 1 ou 2)
   if (
@@ -116,9 +124,9 @@ export const BANK_DISPLAY_NAME: Record<SupportedBank, string> = {
   inter:     'Inter',
   bb:        'Banco do Brasil',
   caixa:     'Caixa Econômica Federal',
+  bradesco:  'Bradesco',
   ofx:       'OFX',
   itau:      'Itaú',
-  bradesco:  'Bradesco',
   santander: 'Santander',
   sicredi:   'Sicredi',
   sicoob:    'Sicoob',

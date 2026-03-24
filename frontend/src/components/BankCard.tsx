@@ -33,9 +33,10 @@ const NubankIcon = (props: any) => <LetterIcon letter="N" {...props} />;
 const BBIcon = (props: any) => <LetterIcon letter="B" color="#FCE600" {...props} className={cn(props.className, "!text-[#FCE600]")} />;
 const PicPayIcon = (props: any) => <LetterIcon letter="P" color="#11C76F" {...props} className={cn(props.className, "!text-[#11C76F]")} />;
 const PluxeeIcon = (props: any) => <LetterIcon letter="X" color="#FE3400" {...props} className={cn(props.className, "!text-[#FE3400] font-sans italic")} />;
+const BradescoIcon = (props: any) => <LetterIcon letter="Bd" {...props} className={cn(props.className, "!text-base !font-black tracking-tighter")} />;
 
 interface BankCardProps {
-    bankType: 'nubank' | 'picpay' | 'inter' | 'pluxee' | 'bb' | 'caixa' | 'custom';
+    bankType: 'nubank' | 'picpay' | 'inter' | 'pluxee' | 'bb' | 'caixa' | 'bradesco' | 'custom';
     accountName: string;
     summary: BankSummary;
     className?: string;
@@ -108,6 +109,10 @@ export const BankCard = ({
         bgColor = 'bg-[#0064A0]';
         Icon = Building2;
         titleLabel = 'Caixa Econômica';
+    } else if (bankType === 'bradesco') {
+        bgColor = 'bg-[#CC092F]';
+        Icon = BradescoIcon;
+        titleLabel = 'Bradesco';
     } else if (bankType === 'custom') {
         bgColor = '';
         Icon = Wallet;

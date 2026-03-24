@@ -129,12 +129,17 @@ export async function GET(request: NextRequest) {
             }
         });
 
+        // Mapa auxiliar: account_id → bankKey (para cruzar com snapshots)
+        const accountIdToBankKey: Record<string, string> = {};
+
         transactions?.forEach(tx => {
             const bankRaw = tx.bank_wallets ? (tx.bank_wallets as any).name : (tx.accounts ? (tx.accounts as any).name : tx.bank);
             const bank = bankRaw ? normalizeBankName(bankRaw) : 'custom';
 
             // Allow dynamic bank mapping using the actual names for custom wallets
             const bankKey = bank === 'custom' && tx.bank_wallets ? (tx.bank_wallets as any).name : bank;
+
+            if (tx.account_id) accountIdToBankKey[tx.account_id] = bankKey;
 
             initBank(bankKey);
             const s = summary[bankKey];
@@ -160,9 +165,6 @@ export async function GET(request: NextRequest) {
             // Count if WITHIN the selected month
             let includeInFlow = true;
             if (startOfMonthDate && endOfMonthDate) {
-                // Ensure lexical comparison works by using full ISO strings or timestamps if needed, 
-                // but YYYY-MM-DD string comparison is standard in JS for ISO format.
-                // However, let's be safer with the boundary check.
                 if (tx.date < startOfMonthDate || tx.date > endOfMonthDate) {
                     includeInFlow = false;
                 }
@@ -180,12 +182,57 @@ export async function GET(request: NextRequest) {
                 }
             }
 
-            // Monthly breakdown (all txs count for activity volume?) 
-            // Usually valid to count activity, but maybe exclude transfer money flow? 
-            // Let's keep count for now.
             const txMonth = tx.date.substring(0, 7);
             s.monthlyBreakdown[txMonth] = (s.monthlyBreakdown[txMonth] || 0) + 1;
         });
+
+        // ── Correção de saldo via snapshots ──────────────────────────────────
+        // Para contas com "Saldo ao final do dia" importado (ex: PicPay),
+        // substitui o totalAmount acumulado pelo valor real do extrato + delta.
+        const accountIds = Object.keys(accountIdToBankKey);
+
+        if (accountIds.length > 0) {
+            let snapshotQuery = supabase
+                .from('account_balance_snapshots')
+                .select('account_id, snapshot_date, balance')
+                .in('account_id', accountIds)
+                .order('snapshot_date', { ascending: false });
+
+            if (endOfMonthDate) {
+                snapshotQuery = snapshotQuery.lte('snapshot_date', endOfMonthDate);
+            }
+
+            const { data: snapshots } = await snapshotQuery;
+
+            // Último snapshot por conta (order é DESC, então o primeiro já é o mais recente)
+            const latestSnap: Record<string, { date: string; balance: number }> = {};
+            snapshots?.forEach(s => {
+                if (!latestSnap[s.account_id]) {
+                    latestSnap[s.account_id] = { date: s.snapshot_date, balance: Number(s.balance) };
+                }
+            });
+
+            // Para cada conta com snapshot, recalcula totalAmount = snapshot + delta
+            Object.entries(latestSnap).forEach(([accountId, snap]) => {
+                const bankKey = accountIdToBankKey[accountId];
+                if (!bankKey || !summary[bankKey]) return;
+
+                // Delta: soma das transações APÓS snap.date até endOfMonthDate
+                let delta = 0;
+                transactions?.forEach(tx => {
+                    if (tx.account_id !== accountId) return;
+                    if (tx.date <= snap.date) return;
+                    if (endOfMonthDate && tx.date > endOfMonthDate) return;
+
+                    let val = Number(tx.amount);
+                    if (tx.type === 'DEBIT' && val > 0) val = -val;
+                    if (tx.type === 'CREDIT' && val < 0) val = -val;
+                    delta += val;
+                });
+
+                summary[bankKey].totalAmount = snap.balance + delta;
+            });
+        }
 
         return NextResponse.json(summary);
 

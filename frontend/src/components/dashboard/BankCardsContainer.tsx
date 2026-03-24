@@ -105,8 +105,8 @@ export function BankCardsContainer({ bankSummaries, wallets, onDeleteRequest, lo
     const matchedWallet = wallets.find(w => w.name.toLowerCase() === id.toLowerCase());
     
     const bankNameSlug = id.toLowerCase();
-    const bankType = (['nubank', 'picpay', 'inter', 'pluxee', 'bb', 'caixa'] as const).includes(bankNameSlug as any)
-        ? bankNameSlug as 'nubank' | 'picpay' | 'inter' | 'pluxee' | 'bb' | 'caixa'
+    const bankType = (['nubank', 'picpay', 'inter', 'pluxee', 'bb', 'caixa', 'bradesco'] as const).includes(bankNameSlug as any)
+        ? bankNameSlug as 'nubank' | 'picpay' | 'inter' | 'pluxee' | 'bb' | 'caixa' | 'bradesco'
         : 'custom';
 
     // Usa BANK_DISPLAY_NAME para bancos conhecidos (incluindo OFX); fallback para o id bruto

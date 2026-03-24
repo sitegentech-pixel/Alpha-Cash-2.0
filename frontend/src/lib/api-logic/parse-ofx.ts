@@ -2,6 +2,11 @@ import crypto from 'crypto';
 
 // ==================== INTERFACES ====================
 
+export interface OFXBalanceSnapshot {
+    date: string;    // YYYY-MM-DD
+    balance: number;
+}
+
 export interface ParsedOFXTransaction {
     date: string;          // YYYY-MM-DD
     month: string;         // YYYY-MM
@@ -18,15 +23,17 @@ export interface ParsedOFXTransaction {
 
 function detectBankFromOFX(content: string): string {
     const c = content.toLowerCase();
-    if (c.includes('itau') || c.includes('itaú') || c.includes('0341'))   return 'itau';
-    if (c.includes('bradesco') || c.includes('0237'))                      return 'bradesco';
-    if (c.includes('santander') || c.includes('0033'))                     return 'santander';
-    if (c.includes('banco do brasil') || c.includes('0001'))               return 'bb';
-    if (c.includes('caixa econômica') || c.includes('caixa economica') || c.includes('0104')) return 'caixa';
-    if (c.includes('banco inter') || c.includes('0077'))                   return 'inter';
-    if (c.includes('nubank') || c.includes('nu pagamentos'))               return 'nubank';
-    if (c.includes('sicredi'))                                             return 'sicredi';
-    if (c.includes('sicoob'))                                              return 'sicoob';
+    // Nubank must come before BB: Nubank FID=260, "nu pagamentos" in <ORG>.
+    // BB check uses full CNPJ suffix (0001-91) to avoid matching /0001-XX in other CNPJs.
+    if (c.includes('nu pagamentos') || c.includes('nubank') || c.includes('<fid>260</fid>')) return 'nubank';
+    if (c.includes('itau') || c.includes('itaú') || c.includes('<fid>341</fid>'))  return 'itau';
+    if (c.includes('bradesco') || c.includes('<fid>237</fid>'))                    return 'bradesco';
+    if (c.includes('santander') || c.includes('<fid>33</fid>'))                    return 'santander';
+    if (c.includes('banco do brasil') || c.includes('0001-91') || c.includes('<fid>1</fid>')) return 'bb';
+    if (c.includes('caixa econômica') || c.includes('caixa economica') || c.includes('<fid>104</fid>')) return 'caixa';
+    if (c.includes('banco inter') || c.includes('<fid>77</fid>'))                  return 'inter';
+    if (c.includes('sicredi'))                                                     return 'sicredi';
+    if (c.includes('sicoob'))                                                      return 'sicoob';
     return 'ofx';
 }
 
@@ -56,8 +63,10 @@ function parseOFXDate(raw: string): string {
 
 function generateExternalId(fitid: string, date: string, amount: number, bank: string): string {
     if (fitid) {
-        // FITID já é único por instituição — prefixar com banco evita colisão cross-bank
-        return `${bank}_${fitid}`;
+        // FITIDs em formato UUID (ex: Nubank) são iguais ao Identificador do CSV —
+        // não adicionar prefixo de banco para permitir deduplicação cross-formato.
+        const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fitid);
+        return isUUID ? fitid : `${bank}_${fitid}`;
     }
     // Fallback: hash dos campos principais
     const raw = `${bank}_${date}_${amount.toFixed(2)}`;
@@ -108,6 +117,35 @@ export function parseOFX(content: string): ParsedOFXTransaction[] {
     transactions.sort((a, b) => b.date.localeCompare(a.date));
 
     return transactions;
+}
+
+/**
+ * Extrai o saldo contábil do LEDGERBAL do OFX.
+ * Ex: <LEDGERBAL><BALAMT>344.09</BALAMT><DTASOF>20260322...</DTASOF></LEDGERBAL>
+ */
+function parseOFXLedgerBal(content: string): OFXBalanceSnapshot | null {
+    const balamt = content.match(/<BALAMT>([\d.,-]+)/i)?.[1];
+    const dtasof = content.match(/<DTASOF>(\d{8})/i)?.[1];
+    if (!balamt || !dtasof) return null;
+    const balance = parseFloat(balamt.replace(',', '.'));
+    if (isNaN(balance)) return null;
+    const date = `${dtasof.slice(0, 4)}-${dtasof.slice(4, 6)}-${dtasof.slice(6, 8)}`;
+    return { date, balance };
+}
+
+/**
+ * Versão estendida que retorna transações + snapshot de saldo do LEDGERBAL.
+ */
+export function parseOFXWithSnapshot(content: string): {
+    transactions: ParsedOFXTransaction[];
+    snapshot: OFXBalanceSnapshot | null;
+} {
+    const transactions = parseOFX(content);
+    const snapshot = parseOFXLedgerBal(content);
+    if (snapshot) {
+        console.log(`[OFX] LEDGERBAL snapshot: ${snapshot.date} → R$ ${snapshot.balance}`);
+    }
+    return { transactions, snapshot };
 }
 
 function parseSingleBlock(
